@@ -6,6 +6,7 @@ import main.java.game.core.Config;
 import main.java.game.IOUtils;
 import main.java.game.entities.Mario;
 import main.java.game.entities.Platform;
+import main.java.game.entities.DonkeyKong;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +20,7 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final Properties GAME_PROPS;
     private final Properties MESSAGE_PROPS;
     private Mario mario;
+    private DonkeyKong donkey;
     private final List<Platform> platforms = new ArrayList<>();
 
     public ShadowDonkeyKong(Properties gameProps, Properties messageProps) {
@@ -29,6 +31,7 @@ public class ShadowDonkeyKong extends AbstractGame {
         this.GAME_PROPS = gameProps;
         this.MESSAGE_PROPS = messageProps;
         mario = new Mario();
+        donkey = new DonkeyKong();
         loadPlatforms();
     }
 
@@ -57,7 +60,7 @@ public class ShadowDonkeyKong extends AbstractGame {
         for (Platform p : platforms) {
             p.render();
         }
-        
+        donkey.render();
         mario.render();
     }
 
