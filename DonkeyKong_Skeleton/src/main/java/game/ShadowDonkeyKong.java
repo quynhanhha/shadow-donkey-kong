@@ -1,12 +1,12 @@
-package main.java.game;
+package game;
 
 import bagel.*;
 import java.util.Properties;
-import main.java.game.core.Config;
-import main.java.game.IOUtils;
-import main.java.game.entities.Mario;
-import main.java.game.entities.Platform;
-import main.java.game.entities.DonkeyKong;
+import game.core.Config;
+import game.IOUtils;
+import game.entities.Mario;
+import game.entities.Platform;
+import game.entities.DonkeyKong;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,7 +32,7 @@ public class ShadowDonkeyKong extends AbstractGame {
         this.MESSAGE_PROPS = messageProps;
         mario = new Mario();
         donkey = new DonkeyKong();
-        loadPlatforms();
+        loadPlatforms();        
     }
 
     private void loadPlatforms() {

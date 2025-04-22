@@ -1,4 +1,4 @@
-package main.java.game.core;
+package game.core;
 
 import bagel.Image;
 import bagel.Input;
@@ -35,5 +35,9 @@ public abstract class GameObject {
 
     public Point getPosition() {
         return position;
+    }
+
+    public Image getImage() {
+        return image;
     }
 }

@@ -1,8 +1,8 @@
-package main.java.game.entities;
+package game.entities;
 
 import bagel.util.Point;
-import main.java.game.core.Config;
-import main.java.game.core.GameObject;
+import game.core.Config;
+import game.core.GameObject;
 
 /**
  * Represents Mario, the main player character.

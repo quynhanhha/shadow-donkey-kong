@@ -1,7 +1,7 @@
-package main.java.game.entities;
+package game.entities;
 
-import main.java.game.core.Config;
-import main.java.game.core.GameObject;
+import game.core.Config;
+import game.core.GameObject;
 
 public class DonkeyKong extends GameObject {
     public DonkeyKong() {

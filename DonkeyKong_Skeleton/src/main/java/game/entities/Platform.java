@@ -1,6 +1,6 @@
-package main.java.game.entities;
+package game.entities;
 
-import main.java.game.core.GameObject;
+import game.core.GameObject;
 
 /**
  * A platform that other entities can land on.
