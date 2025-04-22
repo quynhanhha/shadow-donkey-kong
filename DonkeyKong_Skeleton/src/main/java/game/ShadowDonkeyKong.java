@@ -57,6 +57,9 @@ public class ShadowDonkeyKong extends AbstractGame {
             Window.close();
         }
 
+        mario.update(input);
+        mario.checkPlatformCollision(platforms);
+
         for (Platform p : platforms) {
             p.render();
         }
