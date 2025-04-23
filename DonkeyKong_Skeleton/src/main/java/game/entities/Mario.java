@@ -5,6 +5,8 @@ import game.core.Config;
 import game.core.GameObject;
 import java.util.List;
 import bagel.Input;
+import bagel.Keys;
+import bagel.Image;
 /**
  * Represents Mario, the main player character.
  */
@@ -12,20 +14,56 @@ public class Mario extends GameObject {
 
     private static final double GRAVITY = 0.2;
     private static final double MAX_FALL_SPEED = 10;
-    private double velocityY = 0;
-    private boolean onGround = false;
+    private double PLATFORM_BUFFER;
+    private double COLLISION_TOLERANCE;
 
-    public Mario() {
+    private static final Image SPRITE_LEFT = new Image("res/mario_left.png");
+    private static final Image SPRITE_RIGHT = new Image("res/mario_right.png");
+    
+    private double velocityY = 0;
+    private double velocityX = 0;
+    private boolean onGround = false;
+    private boolean facingRight = true;
+    private double moveSpeed = 5.0;
+    private List<Platform> platforms; // Store platforms reference
+
+    public Mario(List<Platform> platforms) {
         super("res/mario_right.png",
             Config.getAppInt("mario.start.x"),
             Config.getAppInt("mario.start.y")
-            );
+        );
+        this.platforms = platforms;
+        
+        // Dynamically adjust platform tolerance based on sprite size
+        PLATFORM_BUFFER = getImage().getHeight() * 0.1; // 10% height
+        COLLISION_TOLERANCE = getImage().getWidth() * 0.05; // 5% width
     }
 
     @Override
     public void update(Input input) {
-        applyGravity();
-        moveVertically();
+        handleInput(input);             
+        applyGravity();                 
+        moveVertically();              
+        checkPlatformCollision(platforms); 
+        moveHorizontally();           
+        updateSprite(); 
+    }
+
+    private void handleInput(Input input) {
+        velocityX = 0;
+        
+        if (input.isDown(Keys.LEFT)) {
+            velocityX = -moveSpeed;
+            facingRight = false;
+        }
+        if (input.isDown(Keys.RIGHT)) {
+            velocityX = moveSpeed;
+            facingRight = true;
+        }
+        if (input.wasPressed(Keys.SPACE) && onGround) {
+            velocityY = -15; // Jump velocity
+            onGround = false;
+        }
     }
 
     private void applyGravity() {
@@ -38,25 +76,92 @@ public class Mario extends GameObject {
         position = new Point(position.x, position.y + velocityY);
     }
 
+    private void moveHorizontally() {
+        double newX = position.x + velocityX;
+        
+        // Check if we're about to walk off a platform
+        if (onGround && !isPlatformBelow(newX)) {
+            return;
+        }
+        
+        position = new Point(newX, position.y);
+    }
+
+    private void updateSprite() {
+        image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
+    }
+
     public void checkPlatformCollision(List<Platform> platforms) {
-        onGround = false; 
+        this.platforms = platforms;
+        onGround = false;
 
         for (Platform platform : platforms) {
             if (isStandingOn(platform)) {
-                position = new Point(position.x, platform.getY() - getImage().getHeight() / 2.0);
-                velocityY = 0;  
-                onGround = true;  
-                break;  
+                double platformTop = platform.getY() - platform.getImage().getHeight() / 2.0;
+                double marioHalfHeight = getImage().getHeight() / 2.0;
+                double expectedY = platformTop - marioHalfHeight;
+                
+                position = new Point(position.x, expectedY);
+                velocityY = 0;
+                onGround = true;
+                break;
             }
         }
+
+        // Detect fall below the screen (but don't auto-snap)
+        double screenBottom = Config.getAppInt("window.height");
+        
+        if (position.y > screenBottom + 200) {
+            Platform lowest = platforms.get(0);
+            for (Platform p : platforms) {
+                if (p.getY() > lowest.getY()) lowest = p;
+            }
+            
+            position = new Point(lowest.getX(), lowest.getY() - getImage().getHeight() / 2.0);
+            velocityY = 0;
+            onGround = true;
+        }
     }
+        
 
     private boolean isStandingOn(Platform platform) {
         double marioBottom = position.y + getImage().getHeight() / 2.0;
         double platformTop = platform.getY() - platform.getImage().getHeight() / 2.0;
-        double xDistance = Math.abs(position.x - platform.getX());
-        double horizontalThreshold = (getImage().getWidth() + platform.getImage().getWidth()) / 2.0;
+        double marioLeft = position.x - getImage().getWidth() / 2.0;
+        double marioRight = position.x + getImage().getWidth() / 2.0;
+        double platformLeft = platform.getX() - platform.getImage().getWidth() / 2.0;
+        double platformRight = platform.getX() + platform.getImage().getWidth() / 2.0;
+    
+        boolean horizontallyAligned = marioRight > platformLeft && marioLeft < platformRight;
+        
+        // Make vertical check more strict - only detect when actually landing on top
+        boolean verticallyAligned = Math.abs(marioBottom - platformTop) <= PLATFORM_BUFFER;
+        
+        // Only consider it a collision if we're falling (not rising)
+        boolean movingDownward = velocityY >= 0;
+    
+        if (!movingDownward) return false;
+        if (!horizontallyAligned) return false;
+        if (!verticallyAligned) return false;
+        return true;
+    }
+    
 
-        return Math.abs(marioBottom - platformTop) < 1.0 && xDistance < horizontalThreshold;
+    private boolean isPlatformBelow(double x) {
+        double marioBottom = position.y + getImage().getHeight() / 2.0;
+        
+        for (Platform platform : platforms) {
+            double platformTop = platform.getY() - platform.getImage().getHeight() / 2.0;
+            double platformLeft = platform.getX() - platform.getImage().getWidth() / 2.0;
+            double platformRight = platform.getX() + platform.getImage().getWidth() / 2.0;
+            
+            // Check if there's a platform below Mario's feet
+            if (Math.abs(marioBottom - platformTop) < PLATFORM_BUFFER && 
+                x > platformLeft + COLLISION_TOLERANCE && 
+                x < platformRight - COLLISION_TOLERANCE) {
+                return true;
+            }
+        }
+        return false;
     }
 }

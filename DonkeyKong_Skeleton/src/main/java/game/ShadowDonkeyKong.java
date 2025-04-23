@@ -30,9 +30,9 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         this.GAME_PROPS = gameProps;
         this.MESSAGE_PROPS = messageProps;
-        mario = new Mario();
+        loadPlatforms();
+        mario = new Mario(platforms);
         donkey = new DonkeyKong();
-        loadPlatforms();        
     }
 
     private void loadPlatforms() {
