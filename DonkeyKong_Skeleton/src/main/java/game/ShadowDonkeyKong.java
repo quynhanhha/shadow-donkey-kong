@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import game.entities.Barrel;
 import game.entities.Hammer;
+import game.entities.Ladder;
 
 /**
  * The main class for the Shadow Donkey Kong game.
@@ -33,6 +34,8 @@ public class ShadowDonkeyKong extends AbstractGame {
     private Hammer hammer;
     private final List<Platform> platforms = new ArrayList<>();
     private final List<Barrel> barrels = new ArrayList<>();
+    private final List<Ladder> ladders = new ArrayList<>();
+
 
     /**
      * Initializes the game with the provided properties
@@ -54,6 +57,8 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void initializeGame() {
         loadPlatforms();
+        loadLadders();
+        connectLadders();
         loadBarrels();
         loadHammer();
         
@@ -107,7 +112,29 @@ public class ShadowDonkeyKong extends AbstractGame {
             Double.parseDouble(Config.getApp("hammer.start.x")),
             Double.parseDouble(Config.getApp("hammer.start.y"))
         );
+    }  
+    
+    private void loadLadders() {
+        ladders.clear();
+        int ladderCount = Config.getAppInt("ladder.count");
+    
+        for (int i = 1; i <= ladderCount; i++) {
+            String[] coords = Config.getApp("ladder." + i).split(",");
+            ladders.add(new Ladder(
+                Double.parseDouble(coords[0]),
+                Double.parseDouble(coords[1])
+            ));
+        }
     }    
+
+    /**
+     * Connects ladders to the appropriate platforms
+     */
+    private void connectLadders() {
+        for (Ladder ladder : ladders) {
+            ladder.connectToPlatformAbove(platforms);
+        }
+    }
 
     @Override
     protected void update(Input input) {
@@ -197,8 +224,9 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Renders all game entities
      */
     private void renderGameEntities() {
-        // Render in order: platforms, hammer, barrels, donkey, mario
+        // Render in order: platforms, ladders, hammer, barrels, donkey, mario
         platforms.forEach(Platform::render);
+        ladders.forEach(Ladder::render);
         hammer.render();
         barrels.forEach(Barrel::render);
         donkey.render();
