@@ -9,7 +9,8 @@ import game.entities.Platform;
 import game.entities.DonkeyKong;
 import java.util.ArrayList;
 import java.util.List;
-
+import game.entities.Barrel;
+import game.entities.Hammer;
 
 /**
  * The main class for the Shadow Donkey Kong game.
@@ -22,6 +23,9 @@ public class ShadowDonkeyKong extends AbstractGame {
     private Mario mario;
     private DonkeyKong donkey;
     private final List<Platform> platforms = new ArrayList<>();
+    private final List<Barrel> barrels = new ArrayList<>();
+    private Hammer hammer;
+
 
     public ShadowDonkeyKong(Properties gameProps, Properties messageProps) {
         super(Integer.parseInt(gameProps.getProperty("window.width")),
@@ -31,6 +35,8 @@ public class ShadowDonkeyKong extends AbstractGame {
         this.GAME_PROPS = gameProps;
         this.MESSAGE_PROPS = messageProps;
         loadPlatforms();
+        loadBarrels();
+        loadHammer();
         mario = new Mario(platforms);
         donkey = new DonkeyKong();
     }
@@ -51,21 +57,55 @@ public class ShadowDonkeyKong extends AbstractGame {
         }
     }
 
+    private void loadBarrels() {
+        int barrelCount = Config.getAppInt("barrel.count");
+        for (int i = 1; i <= barrelCount; i++) {
+            String key = "barrel." + i;
+            String[] coords = Config.getApp(key).split(",");
+            double x = Double.parseDouble(coords[0]);
+            double y = Double.parseDouble(coords[1]);
+            barrels.add(new Barrel(x, y));
+        }
+    }
+    
+    private void loadHammer() {
+        double x = Double.parseDouble(Config.getApp("hammer.start.x"));
+        double y = Double.parseDouble(Config.getApp("hammer.start.y"));
+        hammer = new Hammer(x, y);
+    }    
+
     @Override
     protected void update(Input input) {
         if (input.wasPressed(Keys.ESCAPE)) {
             Window.close();
         }
-
+    
         mario.update(input);
         mario.checkPlatformCollision(platforms);
+    
+        for (Barrel b : barrels) {
+            if (!b.trySnapToPlatform(platforms)) {
+                b.update();
+            }
+            b.render();
+        }        
 
+        donkey.snapToPlatform(platforms);
+    
+        //mario.checkBarrelCollisions(barrels);  // 🔥 You'll implement this in 8d
+    
+        //hammer.update(mario);  // 🔥 You'll implement this in 8c
+    
         for (Platform p : platforms) {
             p.render();
         }
+    
+        hammer.render();
+    
         donkey.render();
         mario.render();
     }
+    
 
     public static void main(String[] args) {
         Properties gameProps = IOUtils.readPropertiesFile("res/app.properties");
