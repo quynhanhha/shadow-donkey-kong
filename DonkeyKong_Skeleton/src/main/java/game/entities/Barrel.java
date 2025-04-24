@@ -11,6 +11,9 @@ public class Barrel extends GameObject {
 
     private double velocityY = 0;
 
+    private boolean destroyed = false;
+    private boolean jumpedOver = false;
+
     public Barrel(double x, double y) {
         super("res/barrel.png", x, y);
     }
@@ -36,4 +39,27 @@ public class Barrel extends GameObject {
         }
         return false;
     }      
+
+    public boolean isDestroyed() {
+        return destroyed;
+    }
+
+    public void destroy() {
+        destroyed = true;
+    }
+
+    public boolean hasBeenJumpedOver() {
+        return jumpedOver;
+    }
+
+    public void setJumpedOver() {
+        jumpedOver = true;
+    }
+
+    @Override
+    public void render() {
+        if (!destroyed) {
+            super.render();
+        }
+    }
 }

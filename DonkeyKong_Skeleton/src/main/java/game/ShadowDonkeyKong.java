@@ -18,66 +18,95 @@ import game.entities.Hammer;
  * updates, rendering, and handling user input.
  */
 public class ShadowDonkeyKong extends AbstractGame {
+    // Game state enum
+    private enum GameState { TITLE, PLAYING, GAME_OVER }
+    
+    // Game properties
     private final Properties GAME_PROPS;
     private final Properties MESSAGE_PROPS;
+    private Image background;
+    private GameState currentState = GameState.TITLE;
+    
+    // Game entities
     private Mario mario;
     private DonkeyKong donkey;
+    private Hammer hammer;
     private final List<Platform> platforms = new ArrayList<>();
     private final List<Barrel> barrels = new ArrayList<>();
-    private Hammer hammer;
-    private enum GameState { TITLE, PLAYING }
-    private GameState currentState = GameState.TITLE;
-    private Image background;
 
-
-
-
+    /**
+     * Initializes the game with the provided properties
+     */
     public ShadowDonkeyKong(Properties gameProps, Properties messageProps) {
         super(Integer.parseInt(gameProps.getProperty("window.width")),
-                Integer.parseInt(gameProps.getProperty("window.height")),
-                messageProps.getProperty("home.title"));
+              Integer.parseInt(gameProps.getProperty("window.height")),
+              messageProps.getProperty("home.title"));
 
         this.GAME_PROPS = gameProps;
         this.MESSAGE_PROPS = messageProps;
-        background = new Image(GAME_PROPS.getProperty("backgroundImage"));
+        this.background = new Image(GAME_PROPS.getProperty("backgroundImage"));
+        
+        initializeGame();
+    }
+    
+    /**
+     * Initializes or resets all game entities to their starting state
+     */
+    private void initializeGame() {
         loadPlatforms();
         loadBarrels();
         loadHammer();
+        
         mario = new Mario(platforms);
         donkey = new DonkeyKong();
+        donkey.snapToPlatform(platforms);
     }
 
+    /**
+     * Loads platforms from configuration
+     */
     private void loadPlatforms() {
+        platforms.clear();
         String raw = Config.getApp("platforms");
+        
         if (raw.isEmpty()) {
             System.err.println("No platform data found!");
             return;
         }
 
-        String[] pairs = raw.split(";");
-        for (String pair : pairs) {
+        for (String pair : raw.split(";")) {
             String[] coords = pair.trim().split(",");
-            double x = Double.parseDouble(coords[0]);
-            double y = Double.parseDouble(coords[1]);
-            platforms.add(new Platform(x, y));
+            platforms.add(new Platform(
+                Double.parseDouble(coords[0]),
+                Double.parseDouble(coords[1])
+            ));
         }
     }
 
+    /**
+     * Loads barrels from configuration
+     */
     private void loadBarrels() {
+        barrels.clear();
         int barrelCount = Config.getAppInt("barrel.count");
+        
         for (int i = 1; i <= barrelCount; i++) {
-            String key = "barrel." + i;
-            String[] coords = Config.getApp(key).split(",");
-            double x = Double.parseDouble(coords[0]);
-            double y = Double.parseDouble(coords[1]);
-            barrels.add(new Barrel(x, y));
+            String[] coords = Config.getApp("barrel." + i).split(",");
+            barrels.add(new Barrel(
+                Double.parseDouble(coords[0]),
+                Double.parseDouble(coords[1])
+            ));
         }
     }
     
+    /**
+     * Loads the hammer from configuration
+     */
     private void loadHammer() {
-        double x = Double.parseDouble(Config.getApp("hammer.start.x"));
-        double y = Double.parseDouble(Config.getApp("hammer.start.y"));
-        hammer = new Hammer(x, y);
+        hammer = new Hammer(
+            Double.parseDouble(Config.getApp("hammer.start.x")),
+            Double.parseDouble(Config.getApp("hammer.start.y"))
+        );
     }    
 
     @Override
@@ -86,41 +115,27 @@ public class ShadowDonkeyKong extends AbstractGame {
             Window.close();
         }
 
-        if (currentState == GameState.TITLE) {
-            drawTitleScreen(input);
-            return;
-        }
-
+        // Draw background for all game states
         background.draw(Window.getWidth() / 2.0, Window.getHeight() / 2.0);
-    
-        mario.update(input);
-        mario.checkPlatformCollision(platforms);
-    
-        for (Barrel b : barrels) {
-            if (!b.trySnapToPlatform(platforms)) {
-                b.update();
-            }
-            b.render();
-        }        
 
-        donkey.snapToPlatform(platforms);
-    
-        //mario.checkBarrelCollisions(barrels);  // 🔥 You'll implement this in 8d
-    
-        //hammer.update(mario);  // 🔥 You'll implement this in 8c
-    
-        for (Platform p : platforms) {
-            p.render();
+        // Handle different game states
+        switch (currentState) {
+            case TITLE:
+                updateTitleScreen(input);
+                break;
+            case GAME_OVER:
+                updateGameOverScreen(input);
+                break;
+            case PLAYING:
+                updateGamePlay(input);
+                break;
         }
-    
-        hammer.render();
-    
-        donkey.render();
-        mario.render();
     }
-
-    private void drawTitleScreen(Input input) {
-        background.draw(Window.getWidth() / 2.0, Window.getHeight() / 2.0);
+    
+    /**
+     * Updates and renders the title screen
+     */
+    private void updateTitleScreen(Input input) {
         drawCenteredText("home.title", "home.title.fontSize", Config.getAppInt("home.title.y"));
         drawCenteredText("home.prompt", "home.prompt.fontSize", Config.getAppInt("home.prompt.y"));
     
@@ -129,18 +144,96 @@ public class ShadowDonkeyKong extends AbstractGame {
         }
     }
     
+    /**
+     * Updates and renders the game over screen
+     */
+    private void updateGameOverScreen(Input input) {
+        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.status.fontSize"));
+        drawCenteredString(font, "GAME OVER, YOU LOST!", Config.getAppInt("gameEnd.status.y"));
+
+        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
+        drawCenteredString(font, "YOUR FINAL SCORE ", Config.getAppInt("gameEnd.status.y") + 60); //add score later
+    
+        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
+        drawCenteredString(font, "PRESS SPACE TO CONTINUE...", Window.getHeight() - 100);
+        
+        if (input.wasPressed(Keys.SPACE)) {
+            restartGame();
+        }
+    }
+    
+    /**
+     * Updates and renders the main gameplay
+     */
+    private void updateGamePlay(Input input) {
+        // Update entities
+        mario.update(input);
+        mario.checkPlatformCollision(platforms);
+        hammer.update(mario);
+        
+        // Update and check barrels
+        updateBarrels();
+        
+        // Render everything
+        renderGameEntities();
+    }
+    
+    /**
+     * Updates all barrels and checks for collisions
+     */
+    private void updateBarrels() {
+        for (Barrel barrel : barrels) {
+            barrel.update();
+            barrel.trySnapToPlatform(platforms);
+            
+            // Check collisions with Mario
+            if (mario.intersects(barrel) && !mario.hasHammer()) {
+                currentState = GameState.GAME_OVER;
+            }
+        }
+    }
+    
+    /**
+     * Renders all game entities
+     */
+    private void renderGameEntities() {
+        // Render in order: platforms, hammer, barrels, donkey, mario
+        platforms.forEach(Platform::render);
+        hammer.render();
+        barrels.forEach(Barrel::render);
+        donkey.render();
+        mario.render();
+    }
+    
+    /**
+     * Restarts the game after game over
+     */
+    private void restartGame() {
+        initializeGame();
+        currentState = GameState.PLAYING;
+    }
+    
+    /**
+     * Draws text centered horizontally at the given y position
+     */
     private void drawCenteredText(String textKey, String fontSizeKey, int y) {
         String text = Config.getApp(textKey);
         int fontSize = Config.getAppInt(fontSizeKey);
         Font font = new Font(Config.getApp("font"), fontSize);
+        drawCenteredString(font, text, y);
+    }
+    
+    /**
+     * Draws a string centered horizontally at the given y position
+     */
+    private void drawCenteredString(Font font, String text, int y) {
         double x = (Window.getWidth() - font.getWidth(text)) / 2.0;
         font.drawString(text, x, y);
-    }    
+    }
 
     public static void main(String[] args) {
         Properties gameProps = IOUtils.readPropertiesFile("res/app.properties");
         Properties messageProps = IOUtils.readPropertiesFile("res/message_en.properties");
-        ShadowDonkeyKong game = new ShadowDonkeyKong(gameProps, messageProps);
-        game.run();
+        new ShadowDonkeyKong(gameProps, messageProps).run();
     }
 } 

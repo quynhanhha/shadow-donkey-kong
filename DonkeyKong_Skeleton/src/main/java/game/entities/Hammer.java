@@ -5,23 +5,30 @@ import bagel.util.Point;
 import game.core.GameObject;
 
 public class Hammer extends GameObject {
-    private boolean pickedUp = false;
+    private boolean collected = false;
 
     public Hammer(double x, double y) {
         super("res/hammer.png", x, y);
     }
 
-    public void pickUp() {
-        pickedUp = true;
-    }
-
-    public boolean isPickedUp() {
-        return pickedUp;
-    }
-
-    public void render() {
-        if (!pickedUp) {
-            image.drawFromTopLeft(position.x - image.getWidth()/2.0, position.y - image.getHeight()/2.0);
+    public void update(Mario mario) {
+        if (!collected && intersects(mario)) {
+            collected = true;
+            mario.collectHammer();
         }
+    }
+
+    @Override
+    public void render() {
+        if (!collected) {
+            super.render();
+        }
+    }
+
+    private boolean intersects(GameObject other) {
+        double dx = Math.abs(position.x - other.getX());
+        double dy = Math.abs(position.y - other.getY());
+        return dx < (image.getWidth() / 2.0 + other.getImage().getWidth() / 2.0)
+            && dy < (image.getHeight() / 2.0 + other.getImage().getHeight() / 2.0);
     }
 }

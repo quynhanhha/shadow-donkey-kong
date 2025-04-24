@@ -88,5 +88,12 @@ public abstract class GameObject {
             double top = candidate.getY() - candidate.getImage().getHeight() / 2.0;
             position = new Point(position.x, top - image.getHeight() / 2.0);
         }
+    }
+    
+    public boolean intersects(GameObject other, double xMargin, double yMargin) {
+        double dx = Math.abs(position.x - other.getX());
+        double dy = Math.abs(position.y - other.getY());
+        return dx < (image.getWidth() / 2.0 + other.getImage().getWidth() / 2.0 - xMargin)
+            && dy < (image.getHeight() / 2.0 + other.getImage().getHeight() / 2.0 - yMargin);
     }    
 }

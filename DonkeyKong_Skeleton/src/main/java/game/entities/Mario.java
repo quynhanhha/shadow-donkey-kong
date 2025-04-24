@@ -25,7 +25,23 @@ public class Mario extends GameObject {
     private boolean onGround = false;
     private boolean facingRight = true;
     private double moveSpeed = 5.0;
-    private List<Platform> platforms; // Store platforms reference
+    private List<Platform> platforms; 
+
+    private boolean hasHammer = false;
+
+    private int destroyedBarrels = 0;
+    private int jumpedBarrels = 0;
+
+    private static final Image HAMMER_RIGHT = new Image("res/mario_hammer_right.png");
+    private static final Image HAMMER_LEFT = new Image("res/mario_hammer_left.png");
+
+    public boolean hasHammer() {
+        return hasHammer;
+    }
+
+    public void collectHammer() {
+        hasHammer = true;
+    }
 
     public Mario(List<Platform> platforms) {
         super("res/mario_right.png",
@@ -50,21 +66,25 @@ public class Mario extends GameObject {
     }
 
     private void handleInput(Input input) {
-        velocityX = 0;
-        
-        if (input.isDown(Keys.LEFT)) {
+        boolean left = input.isDown(Keys.LEFT);
+        boolean right = input.isDown(Keys.RIGHT);
+    
+        if (left && !right) {
             velocityX = -moveSpeed;
             facingRight = false;
-        }
-        if (input.isDown(Keys.RIGHT)) {
+        } else if (right && !left) {
             velocityX = moveSpeed;
             facingRight = true;
+        } else {
+            velocityX = 0;  // Only if no direction held
         }
+    
         if (input.wasPressed(Keys.SPACE) && onGround) {
-            velocityY = -15; // Jump velocity
+            velocityY = -5;
             onGround = false;
         }
     }
+    
 
     private void applyGravity() {
         if (!onGround) {
@@ -78,17 +98,29 @@ public class Mario extends GameObject {
 
     private void moveHorizontally() {
         double newX = position.x + velocityX;
-        
-        // Check if we're about to walk off a platform
-        if (onGround && !isPlatformBelow(newX)) {
-            return;
+    
+        double halfWidth = getImage().getWidth() / 2.0;
+        double screenWidth = Config.getAppInt("window.width");
+    
+        // Prevent going off-screen to the left
+        if (newX - halfWidth < 0) {
+            newX = halfWidth;
         }
-        
+    
+        // Prevent going off-screen to the right
+        if (newX + halfWidth > screenWidth) {
+            newX = screenWidth - halfWidth;
+        }
+    
         position = new Point(newX, position.y);
-    }
+    }    
 
     private void updateSprite() {
-        image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
+        if (hasHammer) {
+            image = facingRight ? HAMMER_RIGHT : HAMMER_LEFT;
+        } else {
+            image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
+        }
     }
 
     public void checkPlatformCollision(List<Platform> platforms) {
@@ -121,8 +153,7 @@ public class Mario extends GameObject {
             velocityY = 0;
             onGround = true;
         }
-    }
-        
+    }    
 
     private boolean isStandingOn(Platform platform) {
         double marioBottom = position.y + getImage().getHeight() / 2.0;
@@ -146,7 +177,6 @@ public class Mario extends GameObject {
         return true;
     }
     
-
     private boolean isPlatformBelow(double x) {
         double marioBottom = position.y + getImage().getHeight() / 2.0;
         
@@ -164,4 +194,35 @@ public class Mario extends GameObject {
         }
         return false;
     }
+
+    public void checkBarrelCollisions(List<Barrel> barrels) {
+        for (Barrel barrel : barrels) {
+            boolean overlapping = intersects(barrel);
+    
+            if (overlapping && hasHammer && !barrel.isDestroyed()) {
+                barrel.destroy();
+                destroyedBarrels++;
+            } else if (overlapping && !hasHammer) {
+                // Game over logic handled in ShadowDonkeyKong class
+            } else if (isJumpingOver(barrel) && !barrel.hasBeenJumpedOver()) {
+                barrel.setJumpedOver();
+                jumpedBarrels++;
+            }
+        }
+    }
+    
+    public boolean intersects(GameObject other) {
+        return intersects(other, 2.0, 2.0); 
+    }
+    
+    private boolean isJumpingOver(Barrel barrel) {
+        double marioBottom = position.y + image.getHeight() / 2.0;
+        double barrelTop = barrel.getY() - barrel.getImage().getHeight() / 2.0;
+        boolean falling = velocityY > 0;
+        boolean horizontallyAligned = position.x + image.getWidth() / 2.0 > barrel.getX() - barrel.getImage().getWidth() / 2.0
+                                    && position.x - image.getWidth() / 2.0 < barrel.getX() + barrel.getImage().getWidth() / 2.0;
+    
+        return falling && horizontallyAligned && marioBottom < barrelTop;
+    }    
+
 }
