@@ -25,6 +25,11 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<Platform> platforms = new ArrayList<>();
     private final List<Barrel> barrels = new ArrayList<>();
     private Hammer hammer;
+    private enum GameState { TITLE, PLAYING }
+    private GameState currentState = GameState.TITLE;
+    private Image background;
+
+
 
 
     public ShadowDonkeyKong(Properties gameProps, Properties messageProps) {
@@ -34,6 +39,7 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         this.GAME_PROPS = gameProps;
         this.MESSAGE_PROPS = messageProps;
+        background = new Image(GAME_PROPS.getProperty("backgroundImage"));
         loadPlatforms();
         loadBarrels();
         loadHammer();
@@ -79,6 +85,13 @@ public class ShadowDonkeyKong extends AbstractGame {
         if (input.wasPressed(Keys.ESCAPE)) {
             Window.close();
         }
+
+        if (currentState == GameState.TITLE) {
+            drawTitleScreen(input);
+            return;
+        }
+
+        background.draw(Window.getWidth() / 2.0, Window.getHeight() / 2.0);
     
         mario.update(input);
         mario.checkPlatformCollision(platforms);
@@ -105,7 +118,24 @@ public class ShadowDonkeyKong extends AbstractGame {
         donkey.render();
         mario.render();
     }
+
+    private void drawTitleScreen(Input input) {
+        background.draw(Window.getWidth() / 2.0, Window.getHeight() / 2.0);
+        drawCenteredText("home.title", "home.title.fontSize", Config.getAppInt("home.title.y"));
+        drawCenteredText("home.prompt", "home.prompt.fontSize", Config.getAppInt("home.prompt.y"));
     
+        if (input.wasPressed(Keys.ENTER)) {
+            currentState = GameState.PLAYING;
+        }
+    }
+    
+    private void drawCenteredText(String textKey, String fontSizeKey, int y) {
+        String text = Config.getApp(textKey);
+        int fontSize = Config.getAppInt(fontSizeKey);
+        Font font = new Font(Config.getApp("font"), fontSize);
+        double x = (Window.getWidth() - font.getWidth(text)) / 2.0;
+        font.drawString(text, x, y);
+    }    
 
     public static void main(String[] args) {
         Properties gameProps = IOUtils.readPropertiesFile("res/app.properties");
