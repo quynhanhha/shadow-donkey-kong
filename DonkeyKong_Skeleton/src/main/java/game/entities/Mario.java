@@ -462,6 +462,12 @@ public class Mario extends GameObject {
             }
         }
         
+        // Exit ladder if player moves left or right mid-climb
+        if (isClimbing && (input.isDown(Keys.LEFT) || input.isDown(Keys.RIGHT))) {
+            isClimbing = false;
+            return;
+        }
+
         // Stop movement when no climbing keys pressed
         if (onLadder && isClimbing && !input.isDown(Keys.UP) && !input.isDown(Keys.DOWN)) {
             velocityY = 0;
