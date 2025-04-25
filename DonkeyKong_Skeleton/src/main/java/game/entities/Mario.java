@@ -81,19 +81,10 @@ public class Mario extends GameObject {
     public void update(Input input) {
         handleInput(input);
         
-        // Check ladder interactions first, with priority for climbing down
-        boolean wasClimbing = isClimbing;
+        // Check ladder interactions first
         checkLadderCollisions(ladders, input);
         
-        // Special case for when trying to climb down from a platform
-        boolean tryingToClimbDown = !wasClimbing && input.isDown(Keys.DOWN) && onGround;
-        
-        // Handle climbing, giving priority to climbing down
-        if (tryingToClimbDown) {
-            // Make an extra effort to detect ladders below for climbing down
-            findAndClimbDownLadder(input);
-        }
-        
+        // Handle climbing with consolidated logic
         climb(input, ladders);
         
         // Physics and movement - only if not climbing
@@ -335,52 +326,82 @@ public class Mario extends GameObject {
     public void checkLadderCollisions(List<Ladder> ladders, Input input) {
         this.ladders = ladders;
         boolean canClimb = false;
+        
+        // Find the best ladder to interact with
+        Ladder bestLadder = findBestLadder(input);
+        
+        if (bestLadder != null) {
+            canClimb = true;
+        }
+        
+        setCanClimb(canClimb);
+    }
     
+    /**
+     * Find the best ladder for Mario to interact with based on position and input
+     */
+    private Ladder findBestLadder(Input input) {
+        Ladder bestLadder = null;
+        double bestScore = Double.MAX_VALUE;
+        
         for (Ladder ladder : ladders) {
-            boolean horizontallyAligned = getCenter() >= ladder.getLeft() 
-                && getCenter() <= ladder.getRight();
-    
-            double marioTop = position.y - getImage().getHeight() / 2.0;
-            double marioBottom = position.y + getImage().getHeight() / 2.0;
-            double ladderTop = ladder.getY() - ladder.getImage().getHeight() / 2.0;
-            double ladderBottom = ladder.getY() + ladder.getImage().getHeight() / 2.0;
-    
-            boolean intersectsLadder = intersects(ladder);
+            double score = getLadderScore(ladder, input);
             
-            // Use fixed tolerance instead of PLATFORM_BUFFER for more reliable detection
-            
-            // CASE 1: At bottom of ladder, can climb up
-            boolean atBottomOfLadder = Math.abs(marioBottom - ladderBottom) < LADDER_DETECT_TOLERANCE && 
-                                      horizontallyAligned;
-            
-            // CASE 2: At top of ladder with feet at the top (on platform), can climb down
-            boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && 
-                                   horizontallyAligned && onGround;
-                                   
-            // CASE 3: On the ladder itself, can move up or down
-            boolean onLadder = intersectsLadder && horizontallyAligned;
-            
-            // Climbing UP allowed from bottom of ladder
-            if (input.isDown(Keys.UP) && (atBottomOfLadder || onLadder)) {
-                canClimb = true;
-                break;
-            }
-            
-            // Climbing DOWN allowed from top of ladder or while on ladder
-            else if (input.isDown(Keys.DOWN) && (atTopOfLadder || onLadder)) {
-                canClimb = true;
-                break;
-            }
-            
-            // Just standing on ladder still counts
-            else if (onLadder) {
-                canClimb = true;
-                break;
+            // Lower score is better (represents distance/priority)
+            if (score < bestScore) {
+                bestScore = score;
+                bestLadder = ladder;
             }
         }
+        
+        // Only return a ladder if the score is within a reasonable range
+        return (bestScore < 100) ? bestLadder : null;
+    }
     
-        setCanClimb(canClimb);
-    }    
+    /**
+     * Calculate a score for a ladder based on Mario's position and input
+     * Lower scores mean better matches
+     */
+    private double getLadderScore(Ladder ladder, Input input) {
+        double marioBottom = position.y + getImage().getHeight() / 2.0;
+        double ladderTop = ladder.getY() - ladder.getImage().getHeight() / 2.0;
+        double ladderBottom = ladder.getY() + ladder.getImage().getHeight() / 2.0;
+        
+        // Check horizontal alignment first - if not aligned, very high score
+        boolean horizontallyAligned = getCenter() >= ladder.getLeft() && 
+                                     getCenter() <= ladder.getRight();
+        if (!horizontallyAligned) {
+            return Double.MAX_VALUE;
+        }
+        
+        // At bottom of ladder
+        boolean atBottomOfLadder = Math.abs(marioBottom - ladderBottom) < LADDER_DETECT_TOLERANCE;
+        
+        // At top of ladder
+        boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && onGround;
+        
+        // On the ladder
+        boolean onLadder = intersects(ladder);
+        
+        // Calculate score based on position and input
+        if (input.isDown(Keys.UP)) {
+            // For UP key, prioritize bottom of ladder and being on ladder
+            if (atBottomOfLadder) return 10;
+            if (onLadder) return 20;
+            return 100;
+        } 
+        else if (input.isDown(Keys.DOWN)) {
+            // For DOWN key, prioritize top of ladder and being on ladder
+            if (atTopOfLadder) return 10;
+            if (onLadder) return 20;
+            return 100;
+        }
+        else {
+            // No input, just prioritize being on a ladder
+            if (onLadder) return 10;
+            return 100;
+        }
+    }
 
     public void climb(Input input, List<Ladder> ladders) {
         if (!canClimb) {
@@ -388,126 +409,99 @@ public class Mario extends GameObject {
             return;
         }
         
-        // Check for ladder we can climb
-        for (Ladder ladder : ladders) {
-            double marioFeet = position.y + getImage().getHeight() / 2.0;
-            double ladderBottom = ladder.getY() + ladder.getImage().getHeight() / 2.0;
-
-            if (input.isDown(Keys.DOWN) && marioFeet > ladderBottom - 1.0) {
-                isClimbing = false;   
-                velocityY = 0;         
-                return;                 
+        // Find the best ladder again (most reliable approach)
+        Ladder bestLadder = findBestLadder(input);
+        if (bestLadder == null) {
+            isClimbing = false;
+            return;
+        }
+        
+        double marioTop = position.y - getImage().getHeight() / 2.0;
+        double marioBottom = position.y + getImage().getHeight() / 2.0;
+        double ladderTop = bestLadder.getY() - bestLadder.getImage().getHeight() / 2.0;
+        double ladderBottom = bestLadder.getY() + bestLadder.getImage().getHeight() / 2.0;
+        
+        boolean atBottomOfLadder = Math.abs(marioBottom - ladderBottom) < LADDER_DETECT_TOLERANCE;
+        boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && onGround;
+        boolean onLadder = intersects(bestLadder);
+        
+        // Prevent climbing through bottom of ladder
+        if (input.isDown(Keys.DOWN) && marioBottom > ladderBottom - 1.0) {
+            isClimbing = false;
+            velocityY = 0;
+            return;
+        }
+        
+        // Handle climbing up
+        if (input.isDown(Keys.UP) && (atBottomOfLadder || onLadder)) {
+            isClimbing = true;
+            velocityY = -CLIMB_SPEED;
+            // Center on ladder for smooth climbing
+            position = new Point(bestLadder.getX(), position.y);
+            return;
+        }
+        
+        // Handle climbing down
+        if (input.isDown(Keys.DOWN)) {
+            // Start climbing down from top of platform
+            if (atTopOfLadder) {
+                isClimbing = true;
+                onGround = false;  // Detach from platform
+                velocityY = CLIMB_SPEED;
+                // Position slightly below top of ladder
+                position = new Point(bestLadder.getX(), ladderTop + 1.0);
+                return;
             }
-
-            boolean horizontallyAligned = getCenter() >= ladder.getLeft() 
-                && getCenter() <= ladder.getRight();
-            
-            if (!horizontallyAligned) continue;
-            
-            double marioTop = position.y - getImage().getHeight() / 2.0;
-            double marioBottom = position.y + getImage().getHeight() / 2.0;
-            double ladderTop = ladder.getY() - ladder.getImage().getHeight() / 2.0;
-            
-            boolean atBottomOfLadder = Math.abs(marioBottom - ladderBottom) < LADDER_DETECT_TOLERANCE;
-            boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && onGround;
-            boolean onLadder = intersects(ladder);
-            
-            // Handle specific cases
-            if (input.isDown(Keys.UP)) {
-                // Start climbing up
-                if (atBottomOfLadder || onLadder) {
-                    isClimbing = true;
-                    velocityY = -CLIMB_SPEED;
-                    // Center on ladder for smooth climbing
-                    position = new Point(ladder.getX(), position.y);
-                    return;
-                }
-            } 
-            else if (input.isDown(Keys.DOWN)) {
-                // Prevent descending past bottom of ladder (or into platform)
-                if (position.y + getImage().getHeight() / 2.0 > ladder.getY() + ladder.getImage().getHeight() / 2.0) {
-                    isClimbing = false;
-                    velocityY = 0;
-                    return;
-                }
-                // Start climbing down from top of platform
-                if (atTopOfLadder) {
-                    isClimbing = true;
-                    onGround = false;  // Detach from platform
-                    velocityY = CLIMB_SPEED;
-                    // Center on ladder for smooth climbing 
-                    // AND position Mario just below the top edge to ensure he's on the ladder
-                    position = new Point(ladder.getX(), ladderTop + 1.0);
-                    return;
-                }
-                // Continue climbing down on ladder
-                else if (onLadder) {
-                    isClimbing = true;
-                    velocityY = CLIMB_SPEED;
-                    // Center on ladder for smooth climbing
-                    position = new Point(ladder.getX(), position.y);
-                    return;
-                }
-            }
-            else if (onLadder && isClimbing) {
-                // Stay in place on ladder if not moving
-                velocityY = 0;
-                position = new Point(ladder.getX(), position.y); // Keep centered
+            // Continue climbing down on ladder
+            else if (onLadder) {
+                isClimbing = true;
+                velocityY = CLIMB_SPEED;
+                // Center on ladder for smooth climbing
+                position = new Point(bestLadder.getX(), position.y);
                 return;
             }
         }
         
-        //If climbing down and touching a platform, snap and stop climbing
+        // Stop movement when no climbing keys pressed
+        if (onLadder && isClimbing && !input.isDown(Keys.UP) && !input.isDown(Keys.DOWN)) {
+            velocityY = 0;
+            position = new Point(bestLadder.getX(), position.y); // Stay centered
+            return;
+        }
+        
+        // Handle snapping to platforms during descent
         if (isClimbing && velocityY > 0) {
             for (Platform platform : platforms) {
                 if (isStandingOn(platform)) {
                     snapToTopOfPlatform(platform);
                     isClimbing = false;
-                    break;
+                    return;
                 }
             }
         }
         
-        // If we get here, we're either not on a ladder or not moving
-        if (isClimbing && !input.isDown(Keys.UP) && !input.isDown(Keys.DOWN)) {
-            velocityY = 0;  // Stop moving when not pressing up/down
+        // Handle dismounting the ladder if not aligned anymore
+        if (isClimbing) {
+            boolean stillOnLadder = false;
+            for (Ladder ladder : ladders) {
+                boolean aligned = getCenter() >= ladder.getLeft() && getCenter() <= ladder.getRight();
+                boolean touching = intersects(ladder);
+                if (aligned && touching) {
+                    stillOnLadder = true;
+                    break;
+                }
+            }
+            
+            if (!stillOnLadder) {
+                isClimbing = false;
+            }
         }
     }
-    
 
     /**
      * Returns whether Mario is currently climbing a ladder
      */
     public boolean isClimbing() {
         return isClimbing;
-    }
-
-    /**
-     * Special method to find a ladder below Mario and start climbing down
-     */
-    private void findAndClimbDownLadder(Input input) {
-        if (!onGround || !input.isDown(Keys.DOWN)) return;
-        
-        for (Ladder ladder : ladders) {
-            // Only consider ladders directly below Mario
-            boolean horizontallyAligned = getCenter() >= ladder.getLeft() && 
-                                         getCenter() <= ladder.getRight();
-            if (!horizontallyAligned) continue;
-            
-            // Check if ladder top is close to Mario's feet
-            double marioBottom = position.y + getImage().getHeight() / 2.0;
-            double ladderTop = ladder.getY() - ladder.getImage().getHeight() / 2.0;
-        
-            // More generous detection for ladders below platforms
-            if (Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE) {
-                // Start climbing down
-                isClimbing = true;
-                onGround = false;
-                velocityY = CLIMB_SPEED;
-                // Center on ladder and position slightly below platform
-                position = new Point(ladder.getX(), ladderTop + 1.0);
-                return;
-            }
-        }
     }
 }
