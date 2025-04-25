@@ -100,6 +100,14 @@ public class Ladder extends GameObject {
     private double getDistanceToTop(Platform platform) {
         return position.y - getTopOfPlatform(platform);
     }
+
+    public double getLeft() {
+        return position.x - getImage().getWidth() / 2.0;
+    }
+    
+    public double getRight() {
+        return position.x + getImage().getWidth() / 2.0;
+    }    
 }
 
 

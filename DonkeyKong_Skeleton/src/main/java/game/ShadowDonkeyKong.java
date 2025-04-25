@@ -193,9 +193,19 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Updates and renders the main gameplay
      */
     private void updateGamePlay(Input input) {
-        // Update entities
+        // First check ladder collisions to detect climbing opportunities
+        mario.checkLadderCollisions(ladders, input);
+        
+        // Then update Mario (this will handle movement, climbing, etc.)
         mario.update(input);
-        mario.checkPlatformCollision(platforms);
+        
+        // After movement, check if Mario lands on platforms
+        // Only do platform collision if not climbing to avoid overriding climbing down
+        if (!mario.isClimbing()) {
+            mario.checkPlatformCollision(platforms);
+        }
+        
+        // Update other game elements
         hammer.update(mario);
         
         // Update and check barrels
