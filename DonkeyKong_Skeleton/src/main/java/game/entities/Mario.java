@@ -61,6 +61,7 @@ public class Mario extends GameObject {
     private boolean jumpedRecently = false;
     private static final int JUMP_RECENT_FRAMES = 40; // Increase duration to catch the full jump arc
     private int jumpRecentCounter = 0;
+    private double jumpStartX = 0;
     private Ladder lastUsedLadder = null;
     private static final double LADDER_SCORING_EXCLUSION_ZONE = 20.0; // Reduced from 40.0 to be less restrictive
 
@@ -156,7 +157,6 @@ public class Mario extends GameObject {
 
         if (onGround && wasInAir) {
             jumpedThisJump.clear();
-            System.out.println("✅ Mario landed. Clearing jumped barrels.");
         }        
     }
 
@@ -180,11 +180,11 @@ public class Mario extends GameObject {
     
         // Jumping
         if (input.wasPressed(Keys.SPACE) && onGround) {
-            System.out.println("JUMP INITIATED - setting velocityY from " + velocityY + " to " + JUMP_VELOCITY);
             velocityY = JUMP_VELOCITY;
             onGround = false;
             jumpedRecently = true;
             jumpRecentCounter = JUMP_RECENT_FRAMES;
+            jumpStartX = position.x;
             // Clear any tracked barrels when starting a new jump (safety measure)
             jumpedThisJump.clear();
         }
@@ -197,7 +197,6 @@ public class Mario extends GameObject {
         if (!onGround && !isClimbing) {
             double oldVelocity = velocityY;
             velocityY = Math.min(velocityY + GRAVITY, MAX_FALL_SPEED);
-            System.out.println("Applied gravity: velocityY " + oldVelocity + " -> " + velocityY);
         }
     }    
 
@@ -270,7 +269,6 @@ public class Mario extends GameObject {
         
         // Clear the set of jumped barrels when landing
         if (!jumpedThisJump.isEmpty()) {
-            System.out.println("Mario landed, clearing " + jumpedThisJump.size() + " barrels from jump tracking");
             jumpedThisJump.clear();
         }
     }
@@ -289,23 +287,17 @@ public class Mario extends GameObject {
         if (barrels == null || barrels.isEmpty()) return;
         
         if (climbingCooldownFrames > 0) {
-            System.out.println("Skipping jump scoring due to climbing cooldown (" + climbingCooldownFrames + " frames left)");
             return;
-        }        
+        }  
+        
+        double horizontalMovementSinceJump = Math.abs(position.x - jumpStartX);
+        boolean hasMovedHorizontallyEnough = horizontalMovementSinceJump > 1.5; // 1.5px threshold
         
         // Only require jumpedRecently when near a ladder (more targeted fix)
         boolean nearAnyLadder = isNearAnyLadder();
         
-        System.out.println("📊 JUMP SCORING STATUS:");
-        System.out.println("  - Near any ladder: " + nearAnyLadder);
-        System.out.println("  - jumpedRecently: " + jumpedRecently + " (counter: " + jumpRecentCounter + ")");
-        System.out.println("  - velocityY: " + velocityY + " (falling: " + (velocityY > 0) + ")");
-        System.out.println("  - onGround: " + onGround);
-        System.out.println("  - isClimbing: " + isClimbing);
-        
         // More forgiving ladder check - only prevent if actually climbing or very close to a ladder
         if (nearAnyLadder && !jumpedRecently && Math.abs(velocityY) < 0.1) {
-            System.out.println("Near ladder but has not jumped recently - preventing score");
             return;
         }
         
@@ -313,7 +305,6 @@ public class Mario extends GameObject {
         // Now checks if either recently jumped OR is falling
         boolean validJumpState = jumpedRecently || velocityY > 0;
         if (!validJumpState && !onGround) {
-            System.out.println("Skipping jump scoring: Not in a valid jump state");
             return;
         }
         
@@ -322,13 +313,11 @@ public class Mario extends GameObject {
         
         // Can't score points while climbing ladders
         if (isClimbing) {
-            System.out.println("Not checking jumps while climbing ladder");
             return;
         }
         
         // STATIONARY FIX: Don't score points while standing still
         if (Math.abs(velocityY) < 0.1 && onGround) {
-            System.out.println("Not checking jumps while standing still on ground");
             return;
         }
         
@@ -349,10 +338,18 @@ public class Mario extends GameObject {
             
             // Skip barrels we've already jumped over in this jump
             if (jumpedThisJump.contains(barrel)) {
-                System.out.println("  Barrel at (" + barrel.getX() + "," + barrel.getY() + ") already scored in this jump, skipping");
                 continue;
             }
-            
+
+            // Strict vertical gating: only score barrels on roughly same layer
+            double marioCenterY = position.y;
+            double barrelCenterY = barrel.getY();
+            boolean onSameVerticalLayer = Math.abs(marioCenterY - barrelCenterY) <= 70;
+            if (!onSameVerticalLayer) {
+                continue;
+            }
+
+          
             // Check if barrel is near the last used ladder
             boolean nearRecentLadder = false;
             if (lastUsedLadder != null) {
@@ -362,7 +359,6 @@ public class Mario extends GameObject {
                 
                 if (horizontalDistance < LADDER_SCORING_EXCLUSION_ZONE) {
                     nearRecentLadder = true;
-                    System.out.println("  Barrel is near a recently used ladder (" + horizontalDistance + " px from " + ladderX + ")");
                 }
             }
             
@@ -378,17 +374,17 @@ public class Mario extends GameObject {
             boolean hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 0.5; // MORE FORGIVING: reduced from 1.0
             
             // MORE FORGIVING: Less strict check for being above the barrel
-            boolean wasAbove = oldBottomY < barrelTop + 10; // Added tolerance
+            boolean wasAbove = oldBottomY < barrelTop + 8; // Added tolerance
             
             // MORE FORGIVING: Allow for more generous downward movement check
-            boolean movedDownward = currentBottom >= oldBottomY - 3; // Increased tolerance
+            boolean movedDownward = currentBottom >= oldBottomY - 2; // Increased tolerance
             
             // ADJUSTED: More consistent horizontal alignment checking
             boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 25; // Reduced from 30 to be more precise
             boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20; // Reduced from 25 to be more precise
             
             // FIXED: Require more clearance to prevent scoring on standing barrels
-            boolean verticallyAboveEnough = currentBottom < barrelBottom - 5; // Increased from 3 back to 5
+            boolean verticallyAboveEnough = currentBottom < barrelBottom - 3; // Increased from 3 back to 5
             
             // Don't allow scoring when standing still on same level as barrel
             boolean validJumpingState = (!onGround || !isOnSamePlatformAsBarrel) && hasSignificantVerticalMovement;
@@ -407,20 +403,8 @@ public class Mario extends GameObject {
                                
                 if (almostScored) {
                     barrelsNearMissing++;
-                    System.out.println("⚠️ NEAR MISS - Barrel at (" + barrel.getX() + "," + barrel.getY() + "):");
-                    
-                    // Only print conditions that are false
-                    if (!wasAbove && !verticallyAboveEnough) System.out.println("  ❌ wasAbove/verticallyAboveEnough: false");
-                    if (!movedDownward) System.out.println("  ❌ movedDownward: false");
-                    if (!horizontallyAligned) System.out.println("  ❌ horizontallyAligned: false");
-                    if (!validJumpingState) System.out.println("  ❌ validJumpingState: false");
-                    if (nearRecentLadder) System.out.println("  ❌ nearRecentLadder: true");
-                    if (!barrel.canBeScoredAgain()) System.out.println("  ❌ canBeScoredAgain: false");
                 }
             }
-            
-            // Simplified debug output to focus only on what's relevant
-            System.out.println("🛢️ Checking barrel at (" + barrel.getX() + "," + barrel.getY() + ")");
             
             // NEW: Must require actual jumping motion, improved condition checks
             if ((wasAbove || verticallyAboveEnough) && 
@@ -428,33 +412,17 @@ public class Mario extends GameObject {
                 horizontallyAligned && 
                 validJumpingState && 
                 barrel.canBeScoredAgain() && 
-                !nearRecentLadder) {
+                !nearRecentLadder &&
+                hasMovedHorizontallyEnough) {
                 
                 jumpedBarrels++;
                 barrel.markScored();
                 // Add to our per-jump tracking
                 jumpedThisJump.add(barrel);
-                System.out.println("✅ JUMP scored over barrel at (" + barrel.getX() + "," + barrel.getY() + "), total jumps: " + jumpedBarrels);
                 // Break after scoring one barrel to prevent multi-scoring in same frame
+
                 break;
-            } else {
-                // Only print failed conditions to reduce noise
-                System.out.println("  ❌ NO SCORE - Failed conditions:");
-                if (!wasAbove && !verticallyAboveEnough) System.out.println("    - Not above barrel");
-                if (!movedDownward) System.out.println("    - Not moving downward");
-                if (!horizontallyAligned) System.out.println("    - Not horizontally aligned");
-                if (!validJumpingState) System.out.println("    - Not in valid jumping state");
-                if (nearRecentLadder) System.out.println("    - Too close to recently used ladder");
-                if (!barrel.canBeScoredAgain()) System.out.println("    - Barrel already scored");
             }
-        }
-        
-        if (barrelsInRange > 0) {
-            System.out.println("🔍 " + barrelsInRange + " barrels were in range for scoring checks");
-        }
-        
-        if (barrelsNearMissing > 0) {
-            System.out.println("⚠️ " + barrelsNearMissing + " barrels were near misses");
         }
     }   
     
@@ -770,7 +738,6 @@ public class Mario extends GameObject {
             
                 // 💥 Also clear jump tracking when exiting ladder
                 if (!jumpedThisJump.isEmpty()) {
-                    System.out.println("Clearing " + jumpedThisJump.size() + " barrels because of ladder dismount stabilization");
                     jumpedThisJump.clear();
                 }
             }            
@@ -801,9 +768,6 @@ public class Mario extends GameObject {
                 
                 // Only count as "near" if Mario is vertically aligned with the ladder
                 if (marioBottom >= ladderTop - 10 && marioBottom <= ladderBottom + 10) {
-                    // Debug which ladder is causing the proximity detection
-                    System.out.println("🪜 Near ladder at (" + ladder.getX() + "," + ladder.getY() + 
-                                      "), distance: " + horizontalDistance + "px");
                     return true;
                 }
             }

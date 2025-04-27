@@ -55,18 +55,16 @@ public class Barrel extends GameObject {
         this.velocityY = 0; // Reset velocity when repositioning
     }
 
-    public boolean canBeScoredAgain() { return !scoredThisFrame; }
-    
-    public void markScored() { 
-        scoredThisFrame = true;  
-        System.out.println("Barrel@(" + position.x + "," + position.y + ") marked as scored");
+    public boolean canBeScoredAgain() { 
+        return !scoredThisFrame; 
     }
     
-    public void resetFrameFlags() { 
-        if (scoredThisFrame) {
-            System.out.println("Barrel@(" + position.x + "," + position.y + ") reset flags");
-        }
-        scoredThisFrame = false; 
+    public void markScored() { 
+        scoredThisFrame = true;
+    }
+    
+    public void resetFrameFlags() {
+        scoredThisFrame = false;
     }
 
     @Override

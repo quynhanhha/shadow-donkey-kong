@@ -220,7 +220,6 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void updateGamePlay(Input input) {
         currentFrame++;
-        System.out.println("\n=== Frame: " + currentFrame + " ===");
         
         if (currentFrame >= maxFrames) {
             currentState = GameState.GAME_OVER;
@@ -228,22 +227,18 @@ public class ShadowDonkeyKong extends AbstractGame {
         }
 
         // Reset barrel scoring flags at the start of each frame
-        System.out.println("\n=== NEW FRAME: " + currentFrame + " ===");
-        System.out.println("Resetting barrel flags for " + barrels.size() + " barrels");
         barrels.forEach(Barrel::resetFrameFlags);
 
         // First check ladder collisions to detect climbing opportunities
         mario.checkLadderCollisions(ladders, input);
 
         double oldBottomY = mario.getBottomY();
-        System.out.println("Capturing oldBottomY = " + oldBottomY + " before update");
 
         // Process input and handle vertical movement (gravity) first
         mario.update(input);
 
         // Very important: check for jump scoring BEFORE platform collision
         // This ensures we score jumps while Mario is still falling, before being snapped to platform
-        System.out.println("After update, calling awardJumpPoints with oldBottomY = " + oldBottomY);
         mario.awardJumpPoints(barrels, oldBottomY);
 
         mario.checkBarrelCollisions(barrels);
@@ -290,11 +285,6 @@ public class ShadowDonkeyKong extends AbstractGame {
                 }
             }
         }
-        
-        // Print current score for debugging
-        System.out.println("Current score: " + mario.getFinalScore() + 
-                           " (Destroyed: " + mario.getDestroyedBarrelsCount() + 
-                           ", Jumped: " + mario.getJumpedBarrelsCount() + ")");
     }
     
     /**
