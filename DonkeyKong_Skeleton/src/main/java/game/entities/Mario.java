@@ -113,6 +113,10 @@ public class Mario extends GameObject {
         
         // Update sprite based on movement direction
         updateSprite();
+
+        if (onGround) {
+            jumpedThisJump.clear();
+        }
     }
 
     /**
@@ -251,6 +255,13 @@ public class Mario extends GameObject {
         System.out.println("  COMPARISON: currentBottom=" + currentBottom + " vs oldBottomY=" + oldBottomY);
         System.out.println("  RAW MOVED DOWNWARD CHECK: " + (currentBottom > oldBottomY));
         System.out.println("  Currently tracking " + jumpedThisJump.size() + " jumped barrels in this jump");
+        System.out.println("  onGround=" + onGround + ", velocityY=" + velocityY + ", isClimbing=" + isClimbing);
+        
+        // Can't score points while climbing ladders
+        if (isClimbing) {
+            System.out.println("Not checking jumps while climbing ladder");
+            return;
+        }
         
         // Count potential scoring opportunities for debugging
         int barrelsInRange = 0;
@@ -266,9 +277,17 @@ public class Mario extends GameObject {
             
             // Debug barrel check with focus on wasAbove
             double barrelTop = barrel.getY() - barrel.getImage().getHeight()/2;
+            double barrelBottom = barrel.getY() + barrel.getImage().getHeight()/2;
+            
+            // Extra safety checks to prevent infinite scoring:
+            // 1. Must not be standing on the ground when near the barrel
+            // 2. Must be actually moving (not standing still)
+            // 3. Must have some minimum vertical movement
+            boolean isOnSamePlatformAsBarrel = Math.abs(currentBottom - barrelBottom) < 40;
+            boolean hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 1.0;
             
             // Middle ground for wasAbove - Mario should be somewhat above the barrel, but not necessarily exactly
-            boolean wasAbove = oldBottomY < barrelTop + 15;  // Allow some tolerance
+            boolean wasAbove = oldBottomY + 5 < barrelTop;
             
             // Check if Mario has moved downward since last frame, with a small tolerance
             boolean movedDownward = currentBottom >= oldBottomY - 1; // Small tolerance for floating point issues
@@ -277,20 +296,28 @@ public class Mario extends GameObject {
             boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 20;
             boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20; // Slightly more lenient
             
+            // Don't allow scoring when standing still on same level as barrel
+            boolean validJumpingState = !onGround || !isOnSamePlatformAsBarrel;
+            
             // Count barrels that are candidates for scoring (in proper range)
             if (horizontallyAligned && verticallyAligned) {
                 barrelsInRange++;
             }
             
             System.out.println("  Barrel at (" + barrel.getX() + "," + barrel.getY() + ")");
-            System.out.println("    barrelTop=" + barrelTop + ", oldBottom=" + oldBottomY);
+            System.out.println("    barrelTop=" + barrelTop + ", barrelBottom=" + barrelBottom);
             System.out.println("    Distance: horizontal=" + Math.abs(position.x - barrel.getX()) + 
                               ", vertical=" + Math.abs(currentBottom - barrelTop));
-            System.out.println("    WAS_ABOVE=" + wasAbove + " (" + oldBottomY + " < " + (barrelTop + 15) + ")");
+            System.out.println("    WAS_ABOVE=" + wasAbove + " (" + oldBottomY + " + 10 < " + barrelTop + ")");
             System.out.println("    MOVED_DOWN=" + movedDownward + " (" + currentBottom + " >= " + (oldBottomY - 1) + ")");
+            System.out.println("    ON_SAME_PLATFORM=" + isOnSamePlatformAsBarrel + 
+                              ", HAS_VERTICAL_MOVEMENT=" + hasSignificantVerticalMovement);
+            System.out.println("    VALID_JUMPING_STATE=" + validJumpingState);
             
             // Use a balance of precise and relaxed conditions
-            if (wasAbove && movedDownward && horizontallyAligned && barrel.canBeScoredAgain()) {
+            // Plus additional check to prevent scoring while standing still
+            if (wasAbove && movedDownward && horizontallyAligned && validJumpingState && 
+                hasSignificantVerticalMovement && barrel.canBeScoredAgain()) {
                 jumpedBarrels++;
                 barrel.markScored();
                 // Add to our per-jump tracking
@@ -302,16 +329,18 @@ public class Mario extends GameObject {
                 break;
             } else {
                 // Debug why we missed
-                System.out.println("  NO SCORE - CONDITIONS: wasAbove=" + wasAbove + ", movedDownward=" + movedDownward + 
+                System.out.println("  NO SCORE - CONDITIONS: wasAbove=" + wasAbove + 
+                                  ", movedDownward=" + movedDownward + 
                                   ", horizontallyAligned=" + horizontallyAligned + 
-                                  ", verticallyAligned=" + verticallyAligned);
+                                  ", validJumpingState=" + validJumpingState +
+                                  ", hasSignificantVerticalMovement=" + hasSignificantVerticalMovement);
             }
         }
         
         if (barrelsInRange > 1) {
             System.out.println("!!! MULTIPLE BARRELS IN RANGE: " + barrelsInRange + " barrels could potentially be scored");
         }
-    }
+    }   
     
     /**
      * Handles the case where Mario falls below the screen
