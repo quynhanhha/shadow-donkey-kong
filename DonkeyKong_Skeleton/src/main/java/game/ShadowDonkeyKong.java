@@ -2,6 +2,8 @@ package game;
 
 import bagel.*;
 import java.util.Properties;
+import java.util.HashSet;
+import java.util.Set;
 import game.core.Config;
 import game.IOUtils;
 import game.entities.Mario;
@@ -20,13 +22,16 @@ import game.entities.Ladder;
  */
 public class ShadowDonkeyKong extends AbstractGame {
     // Game state enum
-    private enum GameState { TITLE, PLAYING, GAME_OVER }
+    private enum GameState { TITLE, PLAYING, GAME_OVER, WIN }
     
     // Game properties
     private final Properties GAME_PROPS;
     private final Properties MESSAGE_PROPS;
     private Image background;
     private GameState currentState = GameState.TITLE;
+    private int maxFrames;
+    private int currentFrame = 0;
+
     
     // Game entities
     private Mario mario;
@@ -35,6 +40,7 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<Platform> platforms = new ArrayList<>();
     private final List<Barrel> barrels = new ArrayList<>();
     private final List<Ladder> ladders = new ArrayList<>();
+    private Set<Barrel> jumpedThisAirTime = new HashSet<>();    
 
 
     /**
@@ -65,6 +71,10 @@ public class ShadowDonkeyKong extends AbstractGame {
         mario = new Mario(platforms);
         donkey = new DonkeyKong();
         donkey.snapToPlatform(platforms);
+
+        this.maxFrames = Config.getAppInt("gamePlay.maxFrames"); 
+        this.currentFrame = 0;
+
     }
 
     /**
@@ -153,6 +163,9 @@ public class ShadowDonkeyKong extends AbstractGame {
             case GAME_OVER:
                 updateGameOverScreen(input);
                 break;
+            case WIN:
+                updateWinScreen(input);
+                break;
             case PLAYING:
                 updateGamePlay(input);
                 break;
@@ -179,40 +192,87 @@ public class ShadowDonkeyKong extends AbstractGame {
         drawCenteredString(font, "GAME OVER, YOU LOST!", Config.getAppInt("gameEnd.status.y"));
 
         font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
-        drawCenteredString(font, "YOUR FINAL SCORE ", Config.getAppInt("gameEnd.status.y") + 60); //add score later
-    
-        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
+
+        drawCenteredString(font, "YOUR FINAL SCORE " + mario.getFinalScore(), Config.getAppInt("gameEnd.status.y") + 60);
         drawCenteredString(font, "PRESS SPACE TO CONTINUE...", Window.getHeight() - 100);
         
         if (input.wasPressed(Keys.SPACE)) {
             restartGame();
         }
     }
+
+    private void updateWinScreen(Input input) {
+        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.status.fontSize"));
+        drawCenteredString(font, "CONGRATULATIONS, YOU WON!", Config.getAppInt("gameEnd.status.y"));
+    
+        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
+    
+        drawCenteredString(font, "YOUR FINAL SCORE " + mario.getFinalScore(), Config.getAppInt("gameEnd.status.y") + 60);
+        drawCenteredString(font, "PRESS SPACE TO CONTINUE...", Window.getHeight() - 100);
+    
+        if (input.wasPressed(Keys.SPACE)) {
+            restartGame();
+        }
+    }    
     
     /**
      * Updates and renders the main gameplay
      */
     private void updateGamePlay(Input input) {
+        currentFrame++;
+        System.out.println("\n=== Frame: " + currentFrame + " ===");
+        
+        if (currentFrame >= maxFrames) {
+            currentState = GameState.GAME_OVER;
+            return;
+        }
+
+        // Reset barrel scoring flags at the start of each frame
+        System.out.println("\n=== NEW FRAME: " + currentFrame + " ===");
+        System.out.println("Resetting barrel flags for " + barrels.size() + " barrels");
+        barrels.forEach(Barrel::resetFrameFlags);
+
         // First check ladder collisions to detect climbing opportunities
         mario.checkLadderCollisions(ladders, input);
-        
-        // Then update Mario (this will handle movement, climbing, etc.)
+
+        double oldBottomY = mario.getBottomY();
+        System.out.println("Capturing oldBottomY = " + oldBottomY + " before update");
+
+        // Process input and handle vertical movement (gravity) first
         mario.update(input);
-        
-        // After movement, check if Mario lands on platforms
-        // Only do platform collision if not climbing to avoid overriding climbing down
+
+        // Very important: check for jump scoring BEFORE platform collision
+        // This ensures we score jumps while Mario is still falling, before being snapped to platform
+        System.out.println("After update, calling awardJumpPoints with oldBottomY = " + oldBottomY);
+        mario.awardJumpPoints(barrels, oldBottomY);
+
+        mario.checkBarrelCollisions(barrels);
+
+        // Platform collision check AFTER jump scoring
         if (!mario.isClimbing()) {
             mario.checkPlatformCollision(platforms);
+        }
+
+        // Check win condition
+        if (mario.intersects(donkey) && mario.hasHammer()) {
+            currentState = GameState.WIN;
+            return;
         }
         
         // Update other game elements
         hammer.update(mario);
         
-        // Update and check barrels
+        // Update barrels and check for death collisions
         updateBarrels();
+
+        // Check collision with Donkey Kong for game over
+        if (mario.intersects(donkey) && !mario.hasHammer()) {
+            currentState = GameState.GAME_OVER;
+        }
         
         // Render everything
         renderGameEntities();
+        renderHUD();
     }
     
     /**
@@ -220,14 +280,21 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void updateBarrels() {
         for (Barrel barrel : barrels) {
-            barrel.update();
-            barrel.trySnapToPlatform(platforms);
-            
-            // Check collisions with Mario
-            if (mario.intersects(barrel) && !mario.hasHammer()) {
-                currentState = GameState.GAME_OVER;
+            if (!barrel.isDestroyed()) {
+                barrel.update();
+                barrel.trySnapToPlatform(platforms);
+                
+                // Only trigger game over if not holding hammer and colliding with barrel
+                if (mario.intersects(barrel) && !mario.hasHammer()) {
+                    currentState = GameState.GAME_OVER;
+                }
             }
         }
+        
+        // Print current score for debugging
+        System.out.println("Current score: " + mario.getFinalScore() + 
+                           " (Destroyed: " + mario.getDestroyedBarrelsCount() + 
+                           ", Jumped: " + mario.getJumpedBarrelsCount() + ")");
     }
     
     /**
@@ -242,6 +309,20 @@ public class ShadowDonkeyKong extends AbstractGame {
         donkey.render();
         mario.render();
     }
+
+    private void renderHUD() {
+        int fontSize = Config.getAppInt("gamePlay.score.fontSize");
+        int x = Config.getAppInt("gamePlay.score.x");
+        int y = Config.getAppInt("gamePlay.score.y");
+    
+        Font font = new Font(Config.getApp("font"), fontSize);
+    
+        int score = mario.getFinalScore();
+        int timeLeft = (maxFrames - currentFrame) / 60;
+    
+        font.drawString("SCORE " + score, x, y);
+        font.drawString("TIME LEFT " + timeLeft, x, y + 30);
+    }    
     
     /**
      * Restarts the game after game over

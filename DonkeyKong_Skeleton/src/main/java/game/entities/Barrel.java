@@ -10,9 +10,8 @@ public class Barrel extends GameObject {
     private static final double MAX_FALL_SPEED = 8;
 
     private double velocityY = 0;
-
     private boolean destroyed = false;
-    private boolean jumpedOver = false;
+    private boolean scoredThisFrame = false;
 
     public Barrel(double x, double y) {
         super("res/barrel.png", x, y);
@@ -48,12 +47,26 @@ public class Barrel extends GameObject {
         destroyed = true;
     }
 
-    public boolean hasBeenJumpedOver() {
-        return jumpedOver;
+    /**
+     * Sets the position of the barrel
+     */
+    public void setPosition(double x, double y) {
+        this.position = new Point(x, y);
+        this.velocityY = 0; // Reset velocity when repositioning
     }
 
-    public void setJumpedOver() {
-        jumpedOver = true;
+    public boolean canBeScoredAgain() { return !scoredThisFrame; }
+    
+    public void markScored() { 
+        scoredThisFrame = true;  
+        System.out.println("Barrel@(" + position.x + "," + position.y + ") marked as scored");
+    }
+    
+    public void resetFrameFlags() { 
+        if (scoredThisFrame) {
+            System.out.println("Barrel@(" + position.x + "," + position.y + ") reset flags");
+        }
+        scoredThisFrame = false; 
     }
 
     @Override

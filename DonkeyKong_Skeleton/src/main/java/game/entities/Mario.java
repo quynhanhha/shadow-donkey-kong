@@ -8,6 +8,8 @@ import bagel.Input;
 import bagel.Keys;
 import bagel.Image;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 /**
  * Represents Mario, the main player character.
  */
@@ -18,6 +20,7 @@ public class Mario extends GameObject {
     private static final double MAX_FALL_SPEED = 10;
     private static final double JUMP_VELOCITY = -5;
     private static final double MOVE_SPEED = 5.0;
+    private static final double JUMP_OVER_X_TOLERANCE = 5.0; 
     
     // Collision detection parameters
     private final double PLATFORM_BUFFER;
@@ -38,9 +41,12 @@ public class Mario extends GameObject {
     // Game state
     private List<Platform> platforms;
     private List<Ladder> ladders = new ArrayList<>();
+    private List<Barrel> barrels = new ArrayList<>();
     private boolean hasHammer = false;
     private int destroyedBarrels = 0;
     private int jumpedBarrels = 0;
+    private double prevBottomY = 0;  // Initialize to prevent first-frame issues
+    private Set<Barrel> jumpedThisJump = new HashSet<>(); // Track barrels jumped in current jump
     
     // Climbing state
     private boolean isClimbing = false;
@@ -61,6 +67,9 @@ public class Mario extends GameObject {
         // Dynamically adjust platform tolerance based on sprite size
         PLATFORM_BUFFER = getImage().getHeight() * 0.1; // 10% height
         COLLISION_TOLERANCE = getImage().getWidth() * 0.05; // 5% width
+        
+        // Initialize prevBottomY to starting position
+        this.prevBottomY = position.y + getImage().getHeight() / 2.0;
     }
 
     /**
@@ -79,24 +88,30 @@ public class Mario extends GameObject {
 
     @Override
     public void update(Input input) {
+        // Store the current position for debugging
+        double currentBottom = position.y + getImage().getHeight() / 2.0;
+        
+        // Process input first
         handleInput(input);
         
-        // Check ladder interactions first
+        // First check ladder collisions to detect climbing opportunities
         checkLadderCollisions(ladders, input);
         
-        // Handle climbing with consolidated logic
+        // Then handle climbing with consolidated logic
         climb(input, ladders);
         
-        // Physics and movement - only if not climbing
-        if (!isClimbing) {
+        // Physics and movement - handle gravity/vertical movement first
+        if (isClimbing) {
+            moveVertically(); // Just move vertically when climbing
+        } else {
             applyGravity();
             moveVertically();
-            checkPlatformCollision(platforms);
-        } else {
-            moveVertically(); // Just move vertically when climbing
         }
         
+        // Always handle horizontal movement
         moveHorizontally();
+        
+        // Update sprite based on movement direction
         updateSprite();
     }
 
@@ -120,8 +135,11 @@ public class Mario extends GameObject {
     
         // Jumping
         if (input.wasPressed(Keys.SPACE) && onGround) {
+            System.out.println("JUMP INITIATED - setting velocityY from " + velocityY + " to " + JUMP_VELOCITY);
             velocityY = JUMP_VELOCITY;
             onGround = false;
+            // Clear any tracked barrels when starting a new jump (safety measure)
+            jumpedThisJump.clear();
         }
     }
 
@@ -130,7 +148,9 @@ public class Mario extends GameObject {
      */
     private void applyGravity() {
         if (!onGround && !isClimbing) {
+            double oldVelocity = velocityY;
             velocityY = Math.min(velocityY + GRAVITY, MAX_FALL_SPEED);
+            System.out.println("Applied gravity: velocityY " + oldVelocity + " -> " + velocityY);
         }
     }    
 
@@ -200,6 +220,97 @@ public class Mario extends GameObject {
         position = new Point(position.x, platformTop - marioHalfHeight);
         velocityY = 0;
         onGround = true;
+        
+        // Clear the set of jumped barrels when landing
+        if (!jumpedThisJump.isEmpty()) {
+            System.out.println("Mario landed, clearing " + jumpedThisJump.size() + " barrels from jump tracking");
+            jumpedThisJump.clear();
+        }
+    }
+
+    /**
+     * Gets the bottom Y coordinate of Mario
+     */
+    public double getBottomY() {
+        return position.y + getImage().getHeight() / 2.0;
+    }
+
+    /**
+     * Awards points for jumping over barrels
+     */
+    public void awardJumpPoints(List<Barrel> barrels, double oldBottomY) {
+        if (barrels == null || barrels.isEmpty()) return;
+        
+        // Current bottom position
+        double currentBottom = position.y + getImage().getHeight()/2;
+        
+        // Debug current state with focus on falling
+        System.out.println("JUMP CHECK - FALLING=" + (velocityY > 0) + " (velocityY=" + velocityY + ")");
+        System.out.println("  Mario y:" + position.y + ", bottom:" + currentBottom);
+        System.out.println("  Previous bottom:" + oldBottomY);
+        System.out.println("  COMPARISON: currentBottom=" + currentBottom + " vs oldBottomY=" + oldBottomY);
+        System.out.println("  RAW MOVED DOWNWARD CHECK: " + (currentBottom > oldBottomY));
+        System.out.println("  Currently tracking " + jumpedThisJump.size() + " jumped barrels in this jump");
+        
+        // Count potential scoring opportunities for debugging
+        int barrelsInRange = 0;
+        
+        for (Barrel barrel : barrels) {
+            if (barrel.isDestroyed()) continue;
+            
+            // Skip barrels we've already jumped over in this jump
+            if (jumpedThisJump.contains(barrel)) {
+                System.out.println("  Barrel at (" + barrel.getX() + "," + barrel.getY() + ") already scored in this jump, skipping");
+                continue;
+            }
+            
+            // Debug barrel check with focus on wasAbove
+            double barrelTop = barrel.getY() - barrel.getImage().getHeight()/2;
+            
+            // Middle ground for wasAbove - Mario should be somewhat above the barrel, but not necessarily exactly
+            boolean wasAbove = oldBottomY < barrelTop + 15;  // Allow some tolerance
+            
+            // Check if Mario has moved downward since last frame, with a small tolerance
+            boolean movedDownward = currentBottom >= oldBottomY - 1; // Small tolerance for floating point issues
+            
+            // Horizontal alignment - use 20 pixels (more forgiving)
+            boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 20;
+            boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20; // Slightly more lenient
+            
+            // Count barrels that are candidates for scoring (in proper range)
+            if (horizontallyAligned && verticallyAligned) {
+                barrelsInRange++;
+            }
+            
+            System.out.println("  Barrel at (" + barrel.getX() + "," + barrel.getY() + ")");
+            System.out.println("    barrelTop=" + barrelTop + ", oldBottom=" + oldBottomY);
+            System.out.println("    Distance: horizontal=" + Math.abs(position.x - barrel.getX()) + 
+                              ", vertical=" + Math.abs(currentBottom - barrelTop));
+            System.out.println("    WAS_ABOVE=" + wasAbove + " (" + oldBottomY + " < " + (barrelTop + 15) + ")");
+            System.out.println("    MOVED_DOWN=" + movedDownward + " (" + currentBottom + " >= " + (oldBottomY - 1) + ")");
+            
+            // Use a balance of precise and relaxed conditions
+            if (wasAbove && movedDownward && horizontallyAligned && barrel.canBeScoredAgain()) {
+                jumpedBarrels++;
+                barrel.markScored();
+                // Add to our per-jump tracking
+                jumpedThisJump.add(barrel);
+                System.out.println(">>> JUMP scored over barrel at (" + barrel.getX() + "," + barrel.getY() + "), total jumps: " + jumpedBarrels);
+                System.out.println("    Distances: horizontal=" + Math.abs(position.x - barrel.getX()) + 
+                                  ", vertical=" + Math.abs(currentBottom - barrelTop));
+                // Break after scoring one barrel to prevent multi-scoring in same frame
+                break;
+            } else {
+                // Debug why we missed
+                System.out.println("  NO SCORE - CONDITIONS: wasAbove=" + wasAbove + ", movedDownward=" + movedDownward + 
+                                  ", horizontallyAligned=" + horizontallyAligned + 
+                                  ", verticallyAligned=" + verticallyAligned);
+            }
+        }
+        
+        if (barrelsInRange > 1) {
+            System.out.println("!!! MULTIPLE BARRELS IN RANGE: " + barrelsInRange + " barrels could potentially be scored");
+        }
     }
     
     /**
@@ -245,6 +356,9 @@ public class Mario extends GameObject {
      * Checks for collisions with barrels and handles appropriate actions
      */
     public void checkBarrelCollisions(List<Barrel> barrels) {
+        this.barrels = barrels;
+        
+        // Only check physical collisions
         for (Barrel barrel : barrels) {
             if (intersects(barrel)) {
                 if (hasHammer && !barrel.isDestroyed()) {
@@ -254,10 +368,6 @@ public class Mario extends GameObject {
                 } else if (!hasHammer) {
                     // Game over handled in ShadowDonkeyKong class
                 }
-            } else if (isJumpingOver(barrel) && !barrel.hasBeenJumpedOver()) {
-                // Score points for jumping over barrel
-                barrel.setJumpedOver();
-                jumpedBarrels++;
             }
         }
     }
@@ -267,25 +377,6 @@ public class Mario extends GameObject {
      */
     public boolean intersects(GameObject other) {
         return intersects(other, 2.0, 2.0); 
-    }
-    
-    /**
-     * Determines if Mario is jumping over a barrel
-     */
-    private boolean isJumpingOver(Barrel barrel) {
-        double marioBottom = position.y + image.getHeight() / 2.0;
-        double barrelTop = barrel.getY() - barrel.getImage().getHeight() / 2.0;
-        
-        // Calculate horizontal alignment
-        double marioLeft = position.x - image.getWidth() / 2.0;
-        double marioRight = position.x + image.getWidth() / 2.0;
-        double barrelLeft = barrel.getX() - barrel.getImage().getWidth() / 2.0;
-        double barrelRight = barrel.getX() + barrel.getImage().getWidth() / 2.0;
-        
-        boolean falling = velocityY > 0;
-        boolean horizontallyAligned = marioRight > barrelLeft && marioLeft < barrelRight;
-    
-        return falling && horizontallyAligned && marioBottom < barrelTop;
     }
     
     /**
@@ -303,11 +394,19 @@ public class Mario extends GameObject {
     }
 
     /**
+     * Calculates and returns the final score
+     * 100 points per destroyed barrel, 50 points per jumped barrel
+     */
+    public int getFinalScore() {
+        return destroyedBarrels * 100 + jumpedBarrels * 50;
+    }
+
+    /**
      * Gets center X position of Mario
      */
     public double getCenter() {
         return position.x;
-    }
+    }    
 
     /**
      * Sets whether Mario can climb ladders
