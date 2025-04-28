@@ -11,7 +11,7 @@ import java.util.List;
 public class Barrel extends GameObject {
     // Physics constants
     private static final double GRAVITY = 0.4;
-    private static final double MAX_FALL_SPEED = 8;
+    private static final double MAX_FALL_SPEED = 5;
 
     // State variables
     private double velocityY = 0;

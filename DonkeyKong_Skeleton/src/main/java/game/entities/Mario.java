@@ -19,7 +19,7 @@ public class Mario extends GameObject {
     private static final double GRAVITY = 0.2;
     private static final double MAX_FALL_SPEED = 10;
     private static final double JUMP_VELOCITY = -5;
-    private static final double MOVE_SPEED = 5.0;
+    private static final double MOVE_SPEED = 3.5;
     private static final double JUMP_OVER_X_TOLERANCE = 5.0; 
     
     // Collision detection parameters
@@ -458,10 +458,10 @@ public class Mario extends GameObject {
 
     /**
      * Calculates and returns the final score
-     * 100 points per destroyed barrel, 50 points per jumped barrel
+     * 100 points per destroyed barrel, 30 points per jumped barrel
      */
     public int getFinalScore() {
-        return destroyedBarrels * 100 + jumpedBarrels * 50;
+        return destroyedBarrels * 100 + jumpedBarrels * 30;
     }
 
     /**

@@ -205,7 +205,11 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
 
-        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, mario.getFinalScore()), 
+        int timeLeft = (maxFrames - currentFrame) / SECONDS_PER_MINUTE;
+        int timeBonus = timeLeft * 3;
+        int finalScore = mario.getFinalScore() + timeBonus;
+
+        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore), 
                 Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
         drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
         
@@ -223,7 +227,11 @@ public class ShadowDonkeyKong extends AbstractGame {
     
         font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
     
-        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, mario.getFinalScore()),
+        int timeLeft = (maxFrames - currentFrame) / SECONDS_PER_MINUTE;
+        int timeBonus = timeLeft * 3;
+        int finalScore = mario.getFinalScore() + timeBonus;
+
+        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore),
                 Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
         drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
     
@@ -325,7 +333,7 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void restartGame() {
         initializeGame();
-        currentState = GameState.PLAYING;
+        currentState = GameState.TITLE;
     }
     
     /**
