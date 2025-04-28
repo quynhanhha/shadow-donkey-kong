@@ -55,15 +55,14 @@ public class Mario extends GameObject {
     private boolean isOnLadder = false;
     private boolean wasInAir = false;
     private static final double CLIMB_SPEED = 2.0;
-    private static final double LADDER_DETECT_TOLERANCE = 15.0; // Fixed tolerance for ladder detection
+    private static final double LADDER_DETECT_TOLERANCE = 15.0; 
 
-    // New fields for blended approach
     private boolean jumpedRecently = false;
-    private static final int JUMP_RECENT_FRAMES = 40; // Increase duration to catch the full jump arc
+    private static final int JUMP_RECENT_FRAMES = 40; 
     private int jumpRecentCounter = 0;
     private double jumpStartX = 0;
     private Ladder lastUsedLadder = null;
-    private static final double LADDER_SCORING_EXCLUSION_ZONE = 20.0; // Reduced from 40.0 to be less restrictive
+    private static final double LADDER_SCORING_EXCLUSION_ZONE = 20.0; 
 
     /**
      * Creates a new Mario instance at the configured starting position
@@ -75,11 +74,9 @@ public class Mario extends GameObject {
         );
         this.platforms = platforms;
         
-        // Dynamically adjust platform tolerance based on sprite size
-        PLATFORM_BUFFER = getImage().getHeight() * 0.1; // 10% height
-        COLLISION_TOLERANCE = getImage().getWidth() * 0.05; // 5% width
+        PLATFORM_BUFFER = getImage().getHeight() * 0.1; 
+        COLLISION_TOLERANCE = getImage().getWidth() * 0.05; 
         
-        // Initialize prevBottomY to starting position
         this.prevBottomY = position.y + getImage().getHeight() / 2.0;
     }
 
@@ -99,15 +96,12 @@ public class Mario extends GameObject {
 
     @Override
     public void update(Input input) {
-        // Store the current position for debugging
         double currentBottom = position.y + getImage().getHeight() / 2.0;
 
-        wasInAir = !onGround;  // Save whether Mario was airborne LAST frame
+        wasInAir = !onGround;  
         
-        // Process input first
         handleInput(input);
         
-        // First check ladder collisions to detect climbing opportunities
         checkLadderCollisions(ladders, input);
 
         if (!isOnLadder) {
@@ -117,10 +111,8 @@ public class Mario extends GameObject {
             isClimbing = false;
         }
         
-        // Then handle climbing with consolidated logic
         climb(input, ladders);
 
-        // Update cooldowns
         if (climbingCooldownFrames > 0) {
             climbingCooldownFrames--;
         }
@@ -132,16 +124,11 @@ public class Mario extends GameObject {
             }
         }
         
-        // Reset jumpedRecently if Mario starts climbing, but not just from being on the ground
         if (isClimbing) {
             jumpedRecently = false;
             jumpRecentCounter = 0;
         }
         
-        // Only clear jumpedRecently when starting a new jump, not every frame
-        // Don't reset on ground contact to allow scoring during landing
-        
-        // Physics and movement - handle gravity/vertical movement first
         if (isClimbing && isOnLadder) {
             moveVertically();
         } else {
@@ -149,10 +136,7 @@ public class Mario extends GameObject {
             moveVertically();
         }
         
-        // Always handle horizontal movement
-        moveHorizontally();
-        
-        // Update sprite based on movement direction
+        moveHorizontally();      
         updateSprite();
 
         if (onGround && wasInAir) {
@@ -185,7 +169,6 @@ public class Mario extends GameObject {
             jumpedRecently = true;
             jumpRecentCounter = JUMP_RECENT_FRAMES;
             jumpStartX = position.x;
-            // Clear any tracked barrels when starting a new jump (safety measure)
             jumpedThisJump.clear();
         }
     }
@@ -215,7 +198,6 @@ public class Mario extends GameObject {
         double halfWidth = getImage().getWidth() / 2.0;
         double screenWidth = Config.getAppInt("window.width");
     
-        // Apply screen boundaries
         newX = Math.max(halfWidth, Math.min(newX, screenWidth - halfWidth));
         
         position = new Point(newX, position.y);
@@ -244,7 +226,6 @@ public class Mario extends GameObject {
 
         onGround = false;
 
-        // Check for landing on platforms
         for (Platform platform : platforms) {
             if (isStandingOn(platform)) {
                 snapToTopOfPlatform(platform);
@@ -252,7 +233,6 @@ public class Mario extends GameObject {
             }
         }
 
-        // Handle falling below screen
         checkFallBelowScreen();
     }
     
@@ -291,41 +271,32 @@ public class Mario extends GameObject {
         }  
         
         double horizontalMovementSinceJump = Math.abs(position.x - jumpStartX);
-        boolean hasMovedHorizontallyEnough = horizontalMovementSinceJump > 1.5; // 1.5px threshold
+        boolean hasMovedHorizontallyEnough = horizontalMovementSinceJump > 1.5; 
         
-        // Only require jumpedRecently when near a ladder (more targeted fix)
         boolean nearAnyLadder = isNearAnyLadder();
         
-        // More forgiving ladder check - only prevent if actually climbing or very close to a ladder
         if (nearAnyLadder && !jumpedRecently && Math.abs(velocityY) < 0.1) {
             return;
         }
         
-        // MORE FORGIVING: Allow scoring during more of the jump arc
-        // Now checks if either recently jumped OR is falling
         boolean validJumpState = jumpedRecently || velocityY > 0;
         if (!validJumpState && !onGround) {
             return;
         }
         
-        // Current bottom position
         double currentBottom = position.y + getImage().getHeight()/2;
         
-        // Can't score points while climbing ladders
         if (isClimbing) {
             return;
         }
         
-        // STATIONARY FIX: Don't score points while standing still
         if (Math.abs(velocityY) < 0.1 && onGround) {
             return;
         }
         
-        // Count potential scoring opportunities for debugging
         int barrelsInRange = 0;
         int barrelsNearMissing = 0;
         
-        // NEW: Sort barrels by distance to Mario, so we consistently score the closest barrel first
         List<Barrel> sortedBarrels = new ArrayList<>(barrels);
         sortedBarrels.sort((b1, b2) -> {
             double d1 = Math.abs(position.x - b1.getX());
@@ -336,12 +307,10 @@ public class Mario extends GameObject {
         for (Barrel barrel : sortedBarrels) {
             if (barrel.isDestroyed()) continue;
             
-            // Skip barrels we've already jumped over in this jump
             if (jumpedThisJump.contains(barrel)) {
                 continue;
             }
 
-            // Strict vertical gating: only score barrels on roughly same layer
             double marioCenterY = position.y;
             double barrelCenterY = barrel.getY();
             boolean onSameVerticalLayer = Math.abs(marioCenterY - barrelCenterY) <= 70;
@@ -362,29 +331,18 @@ public class Mario extends GameObject {
                 }
             }
             
-            // Debug barrel check with focus on wasAbove
             double barrelTop = barrel.getY() - barrel.getImage().getHeight()/2;
             double barrelBottom = barrel.getY() + barrel.getImage().getHeight()/2;
-            
-            // Extra safety checks to prevent infinite scoring:
-            // 1. Must not be standing on the ground when near the barrel
-            // 2. Must be actually moving (not standing still)
-            // 3. Must have some minimum vertical movement
+        
             boolean isOnSamePlatformAsBarrel = Math.abs(currentBottom - barrelBottom) < 40;
-            boolean hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 0.5; // MORE FORGIVING: reduced from 1.0
+            boolean hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 0.5; 
             
-            // MORE FORGIVING: Less strict check for being above the barrel
-            boolean wasAbove = oldBottomY < barrelTop + 8; // Added tolerance
+            boolean wasAbove = oldBottomY < barrelTop + 8; 
             
-            // MORE FORGIVING: Allow for more generous downward movement check
-            boolean movedDownward = currentBottom >= oldBottomY - 2; // Increased tolerance
-            
-            // ADJUSTED: More consistent horizontal alignment checking
-            boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 25; // Reduced from 30 to be more precise
-            boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20; // Reduced from 25 to be more precise
-            
-            // FIXED: Require more clearance to prevent scoring on standing barrels
-            boolean verticallyAboveEnough = currentBottom < barrelBottom - 3; // Increased from 3 back to 5
+            boolean movedDownward = currentBottom >= oldBottomY - 2; 
+            boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 25; 
+            boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20;     
+            boolean verticallyAboveEnough = currentBottom < barrelBottom - 3; 
             
             // Don't allow scoring when standing still on same level as barrel
             boolean validJumpingState = (!onGround || !isOnSamePlatformAsBarrel) && hasSignificantVerticalMovement;
@@ -392,8 +350,7 @@ public class Mario extends GameObject {
             // Count barrels that are candidates for scoring (in proper range)
             if (horizontallyAligned && verticallyAligned) {
                 barrelsInRange++;
-                
-                // Check for near misses - barrels that should score but are missing one condition
+
                 boolean almostScored = horizontallyAligned && 
                                (wasAbove || verticallyAboveEnough) && 
                                movedDownward && 
@@ -406,7 +363,6 @@ public class Mario extends GameObject {
                 }
             }
             
-            // NEW: Must require actual jumping motion, improved condition checks
             if ((wasAbove || verticallyAboveEnough) && 
                 movedDownward && 
                 horizontallyAligned && 
@@ -417,9 +373,7 @@ public class Mario extends GameObject {
                 
                 jumpedBarrels++;
                 barrel.markScored();
-                // Add to our per-jump tracking
                 jumpedThisJump.add(barrel);
-                // Break after scoring one barrel to prevent multi-scoring in same frame
 
                 break;
             }
@@ -433,7 +387,6 @@ public class Mario extends GameObject {
         double screenBottom = Config.getAppInt("window.height");
         
         if (position.y > screenBottom + 200) {
-            // Find lowest platform to respawn on
             Platform lowest = platforms.stream()
                 .max((p1, p2) -> Double.compare(p1.getY(), p2.getY()))
                 .orElse(platforms.get(0));
@@ -471,15 +424,12 @@ public class Mario extends GameObject {
     public void checkBarrelCollisions(List<Barrel> barrels) {
         this.barrels = barrels;
         
-        // Only check physical collisions
         for (Barrel barrel : barrels) {
             if (intersects(barrel)) {
                 if (hasHammer && !barrel.isDestroyed()) {
-                    // Destroy barrel with hammer
                     barrel.destroy();
                     destroyedBarrels++;
                 } else if (!hasHammer) {
-                    // Game over handled in ShadowDonkeyKong class
                 }
             }
         }
@@ -527,7 +477,7 @@ public class Mario extends GameObject {
     public void setCanClimb(boolean value) {
         this.canClimb = value;
         if (!value) {
-            isClimbing = false; // auto-dismount when no ladder is available
+            isClimbing = false;
         }
     }
 
@@ -540,7 +490,6 @@ public class Mario extends GameObject {
         boolean canClimb = false;
         isOnLadder = false;
         
-        // Find the best ladder to interact with
         Ladder bestLadder = findBestLadder(input);
         
         if (bestLadder != null) {
@@ -561,14 +510,12 @@ public class Mario extends GameObject {
         for (Ladder ladder : ladders) {
             double score = getLadderScore(ladder, input);
             
-            // Lower score is better (represents distance/priority)
             if (score < bestScore) {
                 bestScore = score;
                 bestLadder = ladder;
             }
         }
         
-        // Only return a ladder if the score is within a reasonable range
         return (bestScore < 100) ? bestLadder : null;
     }
     
@@ -588,30 +535,24 @@ public class Mario extends GameObject {
             return Double.MAX_VALUE;
         }
         
-        // At bottom of ladder
         boolean atBottomOfLadder = Math.abs(marioBottom - ladderBottom) < LADDER_DETECT_TOLERANCE;
         
-        // At top of ladder
         boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && onGround;
         
-        // On the ladder
         boolean onLadder = intersects(ladder);
         
         // Calculate score based on position and input
         if (input.isDown(Keys.UP)) {
-            // For UP key, prioritize bottom of ladder and being on ladder
             if (atBottomOfLadder) return 10;
             if (onLadder) return 20;
             return 100;
         } 
         else if (input.isDown(Keys.DOWN)) {
-            // For DOWN key, prioritize top of ladder and being on ladder
             if (atTopOfLadder) return 10;
             if (onLadder) return 20;
             return 100;
         }
         else {
-            // No input, just prioritize being on a ladder
             if (onLadder) return 10;
             return 100;
         }
@@ -625,21 +566,17 @@ public class Mario extends GameObject {
             return;
         }
         
-        // Find the best ladder again (most reliable approach)
         Ladder bestLadder = findBestLadder(input);
         if (bestLadder == null) {
             isClimbing = false;
             return;
         }
         
-        // Store reference to current ladder when climbing
         if (isClimbing && bestLadder != null) {
             lastUsedLadder = bestLadder;
         }
         
-        // Clear ladder reference if not climbing for a while
         if (!isClimbing && wasClimbing) {
-            // Start cooldown but keep ladder reference for proximity check
             climbingCooldownFrames = 10;
         }
         
@@ -652,7 +589,6 @@ public class Mario extends GameObject {
         boolean atTopOfLadder = Math.abs(marioBottom - ladderTop) < LADDER_DETECT_TOLERANCE && onGround;
         boolean onLadder = intersects(bestLadder);
         
-        // Prevent climbing through bottom of ladder
         if (input.isDown(Keys.DOWN) && marioBottom > ladderBottom - 1.0) {
             isClimbing = false;
             velocityY = 0;
@@ -663,46 +599,38 @@ public class Mario extends GameObject {
         if (input.isDown(Keys.UP) && (atBottomOfLadder || onLadder)) {
             isClimbing = true;
             velocityY = -CLIMB_SPEED;
-            // Center on ladder for smooth climbing
             position = new Point(bestLadder.getX(), position.y);
             return;
         }
         
         // Handle climbing down
         if (input.isDown(Keys.DOWN)) {
-            // Start climbing down from top of platform
             if (atTopOfLadder) {
                 isClimbing = true;
-                onGround = false;  // Detach from platform
+                onGround = false;  
                 velocityY = CLIMB_SPEED;
-                // Position slightly below top of ladder
                 position = new Point(bestLadder.getX(), ladderTop + 1.0);
                 return;
             }
-            // Continue climbing down on ladder
             else if (onLadder) {
                 isClimbing = true;
                 velocityY = CLIMB_SPEED;
-                // Center on ladder for smooth climbing
                 position = new Point(bestLadder.getX(), position.y);
                 return;
             }
         }
         
-        // Exit ladder if player moves left or right mid-climb
         if (isClimbing && (input.isDown(Keys.LEFT) || input.isDown(Keys.RIGHT))) {
             isClimbing = false;
             return;
         }
 
-        // Stop movement when no climbing keys pressed
         if (onLadder && isClimbing && !input.isDown(Keys.UP) && !input.isDown(Keys.DOWN)) {
             velocityY = 0;
-            position = new Point(bestLadder.getX(), position.y); // Stay centered
+            position = new Point(bestLadder.getX(), position.y);
             return;
         }
         
-        // Handle snapping to platforms during descent
         if (isClimbing && velocityY > 0) {
             for (Platform platform : platforms) {
                 if (isStandingOn(platform)) {
@@ -713,7 +641,6 @@ public class Mario extends GameObject {
             }
         }
         
-        // Handle dismounting the ladder if not aligned anymore
         if (isClimbing) {
             boolean stillOnLadder = false;
             for (Ladder ladder : ladders) {
@@ -728,7 +655,6 @@ public class Mario extends GameObject {
             if (!stillOnLadder) {
                 isClimbing = false;
             
-                // 💥 Stabilize if standing on platform after ladder climb
                 for (Platform platform : platforms) {
                     if (isStandingOn(platform)) {
                         snapToTopOfPlatform(platform);
@@ -736,7 +662,6 @@ public class Mario extends GameObject {
                     }
                 }
             
-                // 💥 Also clear jump tracking when exiting ladder
                 if (!jumpedThisJump.isEmpty()) {
                     jumpedThisJump.clear();
                 }
@@ -759,14 +684,11 @@ public class Mario extends GameObject {
         for (Ladder ladder : ladders) {
             double horizontalDistance = Math.abs(position.x - ladder.getX());
             
-            // Only consider ladders that are horizontally close
             if (horizontalDistance < LADDER_SCORING_EXCLUSION_ZONE) {
-                // Check if Mario is vertically aligned with the ladder
                 double marioBottom = position.y + getImage().getHeight() / 2.0;
                 double ladderTop = ladder.getY() - ladder.getImage().getHeight() / 2.0;
                 double ladderBottom = ladder.getY() + ladder.getImage().getHeight() / 2.0;
                 
-                // Only count as "near" if Mario is vertically aligned with the ladder
                 if (marioBottom >= ladderTop - 10 && marioBottom <= ladderBottom + 10) {
                     return true;
                 }

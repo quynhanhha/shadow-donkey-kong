@@ -8,7 +8,6 @@ import java.util.logging.Logger;
 
 /**
  * Central configuration manager for the game.
- * Handles loading and accessing properties from configuration files.
  */
 public final class Config {
     private static final Logger LOGGER = Logger.getLogger(Config.class.getName());
@@ -19,33 +18,44 @@ public final class Config {
     
     // Default values
     private static final int DEFAULT_INT_VALUE = 0;
+    private static final double DEFAULT_DOUBLE_VALUE = 0.0;
     private static final String DEFAULT_STRING_VALUE = "";
+    private static final boolean DEFAULT_BOOLEAN_VALUE = false;
+    
+    // Boolean string representations
+    private static final String[] TRUE_STRINGS = {"true", "1", "yes", "y"};
+    private static final String[] FALSE_STRINGS = {"false", "0", "no", "n"};
     
     // Properties objects to hold application and message configurations
     private static final Properties appProps = new Properties();
     private static final Properties msgProps = new Properties();
     
     // Prevent instantiation
-    private Config() {}
+    private Config() {
+        throw new AssertionError("Config utility class should not be instantiated");
+    }
 
     static {
         loadProperties();
     }
 
-    /**
-     * Loads properties from configuration files.
-     * Logs errors if files cannot be loaded.
-     */
     private static void loadProperties() {
-        try (FileInputStream appIn = new FileInputStream(APP_PROPERTIES_PATH);
-             FileInputStream msgIn = new FileInputStream(MESSAGE_PROPERTIES_PATH)) {
-            
+        // Load application properties
+        try (FileInputStream appIn = new FileInputStream(APP_PROPERTIES_PATH)) {
             appProps.load(appIn);
-            msgProps.load(msgIn);
-            
+            LOGGER.info("Successfully loaded application properties");
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to load properties files", e);
-            throw new RuntimeException("Failed to initialize configuration", e);
+            LOGGER.log(Level.SEVERE, "Failed to load application properties file", e);
+            throw new RuntimeException("Failed to initialize application configuration", e);
+        }
+        
+        // Load message properties
+        try (FileInputStream msgIn = new FileInputStream(MESSAGE_PROPERTIES_PATH)) {
+            msgProps.load(msgIn);
+            LOGGER.info("Successfully loaded message properties");
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to load message properties file", e);
+            throw new RuntimeException("Failed to initialize message configuration", e);
         }
     }
 
@@ -74,36 +84,49 @@ public final class Config {
         try {
             return Integer.parseInt(getApp(key));
         } catch (NumberFormatException e) {
-            LOGGER.warning(() -> String.format("Value for '%s' is not a valid integer", key));
+            LOGGER.warning(() -> String.format("Value for '%s' is not a valid integer: %s", key, getApp(key)));
             return DEFAULT_INT_VALUE;
         }
     }
 
     /**
      * Retrieves a double property value from app.properties.
-     *
-     * @param key The property key
-     * @return The property value as double, or 0.0 if not found or invalid
      */
     public static double getAppDouble(String key) {
         try {
             return Double.parseDouble(getApp(key));
         } catch (NumberFormatException e) {
-            LOGGER.warning(() -> String.format("Value for '%s' is not a valid double", key));
-            return 0.0;
+            LOGGER.warning(() -> String.format("Value for '%s' is not a valid double: %s", key, getApp(key)));
+            return DEFAULT_DOUBLE_VALUE;
         }
     }
 
     /**
      * Retrieves a boolean property value from app.properties.
-     * Accepts "true", "false", "1", "0" (case insensitive)
-     *
-     * @param key The property key
-     * @return The property value as boolean, or false if not found or invalid
      */
     public static boolean getAppBoolean(String key) {
         String value = getApp(key).toLowerCase();
-        return value.equals("true") || value.equals("1");
+        
+        // Check for true values
+        for (String trueStr : TRUE_STRINGS) {
+            if (value.equals(trueStr)) {
+                return true;
+            }
+        }
+        
+        // Check for false values
+        for (String falseStr : FALSE_STRINGS) {
+            if (value.equals(falseStr)) {
+                return false;
+            }
+        }
+        
+        // Log warning for values that don't match any pattern
+        if (!value.isEmpty()) {
+            LOGGER.warning(() -> String.format("Value for '%s' is not a valid boolean: %s", key, value));
+        }
+        
+        return DEFAULT_BOOLEAN_VALUE;
     }
 
     /**
@@ -123,9 +146,16 @@ public final class Config {
 
     /**
      * Reloads all properties from files.
-     * Useful for development when properties are changed without restarting.
      */
     public static void reload() {
         loadProperties();
+        LOGGER.info("Configuration reloaded");
+    }
+    
+    /**
+     * Gets the total number of properties loaded
+     */
+    public static int getPropertyCount() {
+        return appProps.size() + msgProps.size();
     }
 }

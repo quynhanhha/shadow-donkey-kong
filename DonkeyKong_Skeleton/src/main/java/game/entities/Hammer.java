@@ -26,9 +26,6 @@ public class Hammer extends GameObject {
     }
 
     private boolean intersects(GameObject other) {
-        double dx = Math.abs(position.x - other.getX());
-        double dy = Math.abs(position.y - other.getY());
-        return dx < (image.getWidth() / 2.0 + other.getImage().getWidth() / 2.0)
-            && dy < (image.getHeight() / 2.0 + other.getImage().getHeight() / 2.0);
+        return super.intersects(other, 5.0, 5.0);
     }
 }

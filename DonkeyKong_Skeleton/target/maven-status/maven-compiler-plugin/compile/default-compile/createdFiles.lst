@@ -1,7 +1,0 @@
-game/entities/Platform.class
-game/entities/Mario.class
-game/core/Config.class
-game/IOUtils.class
-game/entities/DonkeyKong.class
-game/core/GameObject.class
-game/ShadowDonkeyKong.class
