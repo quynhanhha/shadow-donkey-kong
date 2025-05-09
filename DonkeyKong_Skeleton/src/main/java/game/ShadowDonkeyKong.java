@@ -53,7 +53,6 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<Platform> platforms = new ArrayList<>();
     private final List<Barrel> barrels = new ArrayList<>();
     private final List<Ladder> ladders = new ArrayList<>();
-    private Set<Barrel> jumpedThisAirTime = new HashSet<>();    
 
     /**
      * Initializes the game with the provided properties

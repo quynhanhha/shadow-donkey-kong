@@ -178,7 +178,6 @@ public class Mario extends GameObject {
      */
     private void applyGravity() {
         if (!onGround && !isClimbing) {
-            double oldVelocity = velocityY;
             velocityY = Math.min(velocityY + GRAVITY, MAX_FALL_SPEED);
         }
     }    
