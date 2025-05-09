@@ -79,8 +79,18 @@ public class ShadowDonkeyKong extends AbstractGame {
         loadBarrels();
         loadHammer();
         
-        mario = new Mario(platforms);
-        donkey = new DonkeyKong();
+        String[] marioCoords = Config.getApp("mario.level1").split(",");
+        mario = new Mario(
+            Double.parseDouble(marioCoords[0]),
+            Double.parseDouble(marioCoords[1]),
+            platforms
+        );
+        
+        String[] donkeyCoords = Config.getApp("donkey.level1").split(",");
+        donkey = new DonkeyKong(
+            Double.parseDouble(donkeyCoords[0]),
+            Double.parseDouble(donkeyCoords[1])
+        );
         donkey.snapToPlatform(platforms);
 
         this.maxFrames = Config.getAppInt("gamePlay.maxFrames"); 
@@ -92,7 +102,7 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void loadPlatforms() {
         platforms.clear();
-        String raw = Config.getApp("platforms");
+        String raw = Config.getApp("platforms.level1");
         
         if (raw.isEmpty()) {
             System.err.println("No platform data found!");
@@ -113,10 +123,10 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void loadBarrels() {
         barrels.clear();
-        int barrelCount = Config.getAppInt("barrel.count");
+        int barrelCount = Config.getAppInt("barrel.level1.count");
         
         for (int i = 1; i <= barrelCount; i++) {
-            String[] coords = Config.getApp("barrel." + i).split(",");
+            String[] coords = Config.getApp("barrel.level1." + i).split(",");
             barrels.add(new Barrel(
                 Double.parseDouble(coords[0]),
                 Double.parseDouble(coords[1])
@@ -128,9 +138,10 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Loads the hammer from configuration
      */
     private void loadHammer() {
+        String[] coords = Config.getApp("hammer.level1.1").split(",");
         hammer = new Hammer(
-            Double.parseDouble(Config.getApp("hammer.start.x")),
-            Double.parseDouble(Config.getApp("hammer.start.y"))
+            Double.parseDouble(coords[0]),
+            Double.parseDouble(coords[1])
         );
     }  
     
@@ -139,10 +150,10 @@ public class ShadowDonkeyKong extends AbstractGame {
      */
     private void loadLadders() {
         ladders.clear();
-        int ladderCount = Config.getAppInt("ladder.count");
+        int ladderCount = Config.getAppInt("ladder.level1.count");
     
         for (int i = 1; i <= ladderCount; i++) {
-            String[] coords = Config.getApp("ladder." + i).split(",");
+            String[] coords = Config.getApp("ladder.level1." + i).split(",");
             ladders.add(new Ladder(
                 Double.parseDouble(coords[0]),
                 Double.parseDouble(coords[1])
@@ -187,8 +198,8 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Updates and renders the title screen
      */
     private void updateTitleScreen(Input input) {
-        drawCenteredText("home.title", "home.title.fontSize", Config.getAppInt("home.title.y"));
-        drawCenteredText("home.prompt", "home.prompt.fontSize", Config.getAppInt("home.prompt.y"));
+        drawCenteredText(Config.getMsg("home.title"), "home.title.fontSize", Config.getAppInt("home.title.y"));
+        drawCenteredText(Config.getMsg("home.prompt"), "home.prompt.fontSize", Config.getAppInt("home.prompt.y"));
     
         if (input.wasPressed(Keys.ENTER)) {
             currentState = GameState.PLAYING;
@@ -338,8 +349,7 @@ public class ShadowDonkeyKong extends AbstractGame {
     /**
      * Draws text centered horizontally at the given y position
      */
-    private void drawCenteredText(String textKey, String fontSizeKey, int y) {
-        String text = Config.getApp(textKey);
+    private void drawCenteredText(String text, String fontSizeKey, int y) {
         int fontSize = Config.getAppInt(fontSizeKey);
         Font font = new Font(Config.getApp("font"), fontSize);
         drawCenteredString(font, text, y);
@@ -355,7 +365,7 @@ public class ShadowDonkeyKong extends AbstractGame {
 
     public static void main(String[] args) {
         Properties gameProps = IOUtils.readPropertiesFile("res/app.properties");
-        Properties messageProps = IOUtils.readPropertiesFile("res/message_en.properties");
+        Properties messageProps = IOUtils.readPropertiesFile("res/message.properties");
         new ShadowDonkeyKong(gameProps, messageProps).run();
     }
 } 

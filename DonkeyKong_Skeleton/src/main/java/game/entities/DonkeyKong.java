@@ -4,6 +4,13 @@ import game.core.Config;
 import game.core.GameObject;
 
 public class DonkeyKong extends GameObject {
+    /**
+     * Creates a new Donkey Kong instance at the specified position
+     */
+    public DonkeyKong(double x, double y) {
+        super("res/donkey_kong.png", x, y);
+    }
+
     public DonkeyKong() {
         super("res/donkey_kong.png",
               Config.getAppInt("donkey.x"),

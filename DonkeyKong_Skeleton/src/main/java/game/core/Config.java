@@ -14,7 +14,7 @@ public final class Config {
     
     // File paths
     private static final String APP_PROPERTIES_PATH = "res/app.properties";
-    private static final String MESSAGE_PROPERTIES_PATH = "res/message_en.properties";
+    private static final String MESSAGE_PROPERTIES_PATH = "res/message.properties";
     
     // Default values
     private static final int DEFAULT_INT_VALUE = 0;
@@ -130,7 +130,7 @@ public final class Config {
     }
 
     /**
-     * Retrieves a message from message_en.properties.
+     * Retrieves a message from message.properties.
      *
      * @param key The message key
      * @return The message value, or empty string if not found
@@ -138,7 +138,7 @@ public final class Config {
     public static String getMsg(String key) {
         String value = msgProps.getProperty(key);
         if (value == null) {
-            LOGGER.warning(() -> String.format("Missing key in message_en.properties: %s", key));
+            LOGGER.warning(() -> String.format("Missing key in message.properties: %s", key));
             return DEFAULT_STRING_VALUE;
         }
         return value;

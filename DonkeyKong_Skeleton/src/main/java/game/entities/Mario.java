@@ -65,13 +65,10 @@ public class Mario extends GameObject {
     private static final double LADDER_SCORING_EXCLUSION_ZONE = 20.0; 
 
     /**
-     * Creates a new Mario instance at the configured starting position
+     * Creates a new Mario instance at the specified position
      */
-    public Mario(List<Platform> platforms) {
-        super("res/mario_right.png",
-            Config.getAppInt("mario.start.x"),
-            Config.getAppInt("mario.start.y")
-        );
+    public Mario(double x, double y, List<Platform> platforms) {
+        super("res/mario_right.png", x, y);
         this.platforms = platforms;
         
         PLATFORM_BUFFER = getImage().getHeight() * 0.1; 
