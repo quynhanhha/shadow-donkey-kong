@@ -31,6 +31,8 @@ public class Mario extends GameObject {
     private static final Image SPRITE_RIGHT = new Image("res/mario_right.png");
     private static final Image HAMMER_RIGHT = new Image("res/mario_hammer_right.png");
     private static final Image HAMMER_LEFT = new Image("res/mario_hammer_left.png");
+    private static final Image BLASTER_RIGHT = new Image("res/mario_blaster_right.png");
+    private static final Image BLASTER_LEFT = new Image("res/mario_blaster_left.png");
     
     // Physics state
     private double velocityY = 0;
@@ -48,6 +50,9 @@ public class Mario extends GameObject {
     private int jumpedBarrels = 0;
     private double prevBottomY = 0;  // Initialize to prevent first-frame issues
     private Set<Barrel> jumpedThisJump = new HashSet<>(); // Track barrels jumped in current jump
+    private boolean hasBlaster = false;
+    private int bulletCount = 0;
+
     
     // Climbing state
     private boolean isClimbing = false;
@@ -90,6 +95,31 @@ public class Mario extends GameObject {
     public void collectHammer() {
         hasHammer = true;
     }
+
+    public void collectBlaster(int bullets) {
+        hasBlaster = true;
+        bulletCount += bullets;
+        hasHammer = false; // blaster overrides hammer
+    }
+    
+    public boolean hasBlaster() {
+        return hasBlaster;
+    }
+    
+    public boolean isOutOfBullets() {
+        return bulletCount <= 0;
+    }
+    
+    public Bullet tryShoot() {
+        if (hasBlaster && bulletCount > 0) {
+            bulletCount--;
+            if (bulletCount == 0) {
+                hasBlaster = false;
+            }
+            return new Bullet(getX(), getY(), facingRight);
+        }
+        return null;
+    }    
 
     @Override
     public void update(Input input) {
@@ -208,6 +238,14 @@ public class Mario extends GameObject {
         } else {
             image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
         }
+
+        if (hasBlaster && bulletCount > 0) {
+            image = facingRight ? BLASTER_RIGHT : BLASTER_LEFT;
+        } else if (hasHammer) {
+            image = facingRight ? HAMMER_RIGHT : HAMMER_LEFT;
+        } else {
+            image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
+        }        
     }
 
     /**
@@ -671,6 +709,10 @@ public class Mario extends GameObject {
     public boolean isClimbing() {
         return isClimbing;
     }
+
+    public int getBulletCount() {
+        return bulletCount;
+    }    
 
     /**
      * Checks if Mario is near any ladder in the game

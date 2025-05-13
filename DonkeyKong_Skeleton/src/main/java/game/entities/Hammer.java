@@ -15,7 +15,7 @@ public class Hammer extends GameObject {
         if (!collected && intersects(mario)) {
             collected = true;
             mario.collectHammer();
-        }
+    }
     }
 
     @Override
