@@ -32,6 +32,7 @@ public class Ladder extends GameObject {
         List<Platform> platformsAbove = platforms.stream()
             .filter(this::isHorizontallyAligned)
             .filter(p -> isPlatformAbove(p))
+            .filter(p -> getDistanceToTop(p) <= 100.0)
             .sorted(Comparator.comparingDouble(p -> getDistanceToTop(p)))
             .toList();
         
