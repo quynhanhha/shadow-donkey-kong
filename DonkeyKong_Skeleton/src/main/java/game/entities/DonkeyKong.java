@@ -16,4 +16,18 @@ public class DonkeyKong extends GameObject {
               Config.getAppInt("donkey.x"),
               Config.getAppInt("donkey.y"));
     }
+
+    private int health = 5;
+
+    public int getHealth() {
+        return health;
+    }
+
+    public void reduceHealth() {
+        health = Math.max(0, health - 1);
+    }
+
+    public boolean isDead() {
+        return health == 0;
+    }
 }

@@ -17,6 +17,7 @@ import game.entities.Hammer;
 import game.entities.Ladder;
 import game.entities.Bullet;
 import game.entities.Blaster;
+import game.entities.NormalMonkey;
 
 /**
  * The main class for the Shadow Donkey Kong game.
@@ -59,6 +60,7 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<Ladder> ladders = new ArrayList<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Blaster> blasters = new ArrayList<>();
+    private final List<NormalMonkey> normalMonkeys = new ArrayList<>();
 
 
     /**
@@ -89,7 +91,7 @@ public class ShadowDonkeyKong extends AbstractGame {
         if (currentLevel == 2) {
             bullets.clear();
             loadBlasters();
-            // Later: loadMonkeys(), etc.
+            loadNormalMonkeys();
         }        
         
         String[] marioCoords = Config.getApp("mario.level" + currentLevel).split(",");
@@ -165,7 +167,38 @@ public class ShadowDonkeyKong extends AbstractGame {
             String[] coords = Config.getApp("blaster.level" + currentLevel + "." + i).split(",");
             blasters.add(new Blaster(Double.parseDouble(coords[0]), Double.parseDouble(coords[1])));
         }
-    }    
+    }   
+    
+    private void loadNormalMonkeys() {
+        normalMonkeys.clear();
+    
+        String countKey = "normalMonkey.level" + currentLevel + ".count";
+        String rawCount = Config.getApp(countKey);
+        if (rawCount == null || rawCount.trim().isEmpty()) return;
+    
+        int count = Integer.parseInt(rawCount.trim());
+     
+        for (int i = 1; i <= count; i++) {
+            String key = "normalMonkey.level" + currentLevel + "." + i;
+            String value = Config.getApp(key);
+            if (value == null || value.isEmpty()) continue;
+     
+            String[] parts = value.split(";");
+            if (parts.length != 3) continue;
+    
+            String[] pos = parts[0].split(",");
+            if (pos.length != 2) continue;
+    
+            double x = Double.parseDouble(pos[0].trim());
+            double y = Double.parseDouble(pos[1].trim());
+            String direction = parts[1].trim();
+            String route = parts[2].trim();
+    
+            NormalMonkey monkey = new NormalMonkey(x, y, direction, route);
+            monkey.setPlatforms(platforms);
+            normalMonkeys.add(monkey);
+        }
+    }       
     
     /**
      * Loads ladders from configuration
@@ -323,6 +356,23 @@ public class ShadowDonkeyKong extends AbstractGame {
                     bullets.remove(b);
                 }
             }
+            for (NormalMonkey m : normalMonkeys) {
+                m.update();
+            
+                // Kill Mario on contact
+                if (!m.isDestroyed() && m.intersectsMario(mario)) {
+                    currentState = GameState.GAME_OVER;
+                }
+            
+                // Bullet hit check
+                for (Bullet b : new ArrayList<>(bullets)) {
+                    if (!m.isDestroyed() && m.intersects(b, 5.0, 5.0)) {
+                        m.destroy();
+                        bullets.remove(b);
+                        break;
+                    }
+                }
+            }                       
         }        
 
         if (mario.intersects(donkey) && mario.hasHammer()) {
@@ -370,6 +420,7 @@ public class ShadowDonkeyKong extends AbstractGame {
         if (currentLevel == 2) {
             blasters.forEach(Blaster::render);
             bullets.forEach(Bullet::render);
+            normalMonkeys.forEach(NormalMonkey::render);
         }
 
         mario.render();
@@ -391,9 +442,16 @@ public class ShadowDonkeyKong extends AbstractGame {
         font.drawString(String.format(SCORE_FORMAT, score), x, y);
         font.drawString(String.format(TIME_LEFT_FORMAT, timeLeft), x, y + SCORE_DISPLAY_OFFSET_Y);
 
-        if (mario.hasBlaster() || !mario.isOutOfBullets()) {
-            font.drawString("Bullet " + mario.getBulletCount(), 750, 80); // below donkey health
-        }        
+        if (currentLevel == 2) {
+            font.drawString("Bullet " + mario.getBulletCount(), 750, 80); 
+
+            String[] coords = Config.getApp("gamePlay.donkeyhealth.coords").split(",");
+            int healthX = Integer.parseInt(coords[0].trim());
+            int healthY = Integer.parseInt(coords[1].trim());
+            font.drawString("Donkey Health " + donkey.getHealth(), healthX, healthY);
+            
+        } 
+        
     }    
     
     /**
