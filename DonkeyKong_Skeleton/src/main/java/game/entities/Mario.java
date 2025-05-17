@@ -306,94 +306,52 @@ public class Mario extends GameObject {
     public void awardJumpPoints(List<Barrel> barrels, double oldBottomY) {
         if (barrels == null || barrels.isEmpty()) return;
         
-        if (climbingCooldownFrames > 0) {
-            return;
-        }  
-        
-        double horizontalMovementSinceJump = Math.abs(position.x - jumpStartX);
-        boolean hasMovedHorizontallyEnough = horizontalMovementSinceJump > 1.5; 
-        
-        boolean nearAnyLadder = isNearAnyLadder();
-        
-        if (nearAnyLadder && !jumpedRecently && Math.abs(velocityY) < 0.1) {
-            return;
-        }
-        
-        boolean validJumpState = jumpedRecently || velocityY > 0;
-        if (!validJumpState && !onGround) {
+        // Skip scoring if any of these early exit conditions are met
+        if (shouldSkipJumpScoring()) {
             return;
         }
         
         double currentBottom = position.y + getImage().getHeight()/2;
+        double horizontalMovementSinceJump = Math.abs(position.x - jumpStartX);
+        boolean hasMovedHorizontallyEnough = horizontalMovementSinceJump > 1.5;
         
-        if (isClimbing) {
-            return;
-        }
-        
-        if (Math.abs(velocityY) < 0.1 && onGround) {
-            return;
-        }
-        
+        // These counters were in the original code but not currently used elsewhere
+        // Keeping them for compatibility
         int barrelsInRange = 0;
         int barrelsNearMissing = 0;
         
-        List<Barrel> sortedBarrels = new ArrayList<>(barrels);
-        sortedBarrels.sort((b1, b2) -> {
-            double d1 = Math.abs(position.x - b1.getX());
-            double d2 = Math.abs(position.x - b2.getX());
-            return Double.compare(d1, d2);
-        });
+        // Sort barrels by proximity to Mario for consistent processing
+        List<Barrel> sortedBarrels = getSortedBarrelsByProximity(barrels);
         
+        // Process barrels for scoring
         for (Barrel barrel : sortedBarrels) {
-            if (barrel.isDestroyed()) continue;
-            
-            if (jumpedThisJump.contains(barrel)) {
+            // Skip barrels that are already destroyed or already jumped over
+            if (barrel.isDestroyed() || jumpedThisJump.contains(barrel)) {
                 continue;
             }
 
-            double marioCenterY = position.y;
-            double barrelCenterY = barrel.getY();
-            boolean onSameVerticalLayer = Math.abs(marioCenterY - barrelCenterY) <= 70;
-            if (!onSameVerticalLayer) {
+            // Skip barrels not on the same vertical layer as Mario
+            if (!isOnSameVerticalLayer(barrel)) {
                 continue;
             }
-
-          
-            // Check if barrel is near the last used ladder
-            boolean nearRecentLadder = false;
-            if (lastUsedLadder != null) {
-                double ladderX = lastUsedLadder.getX();
-                double barrelX = barrel.getX();
-                double horizontalDistance = Math.abs(ladderX - barrelX);
-                
-                if (horizontalDistance < LADDER_SCORING_EXCLUSION_ZONE) {
-                    nearRecentLadder = true;
-                }
-            }
             
-            double barrelTop = barrel.getY() - barrel.getImage().getHeight()/2;
-            double barrelBottom = barrel.getY() + barrel.getImage().getHeight()/2;
-        
-            boolean isOnSamePlatformAsBarrel = Math.abs(currentBottom - barrelBottom) < 40;
-            boolean hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 0.5; 
+            // Check if barrel is near a ladder that was recently used
+            boolean nearRecentLadder = isBarrelNearRecentLadder(barrel);
             
-            boolean wasAbove = oldBottomY < barrelTop + 8; 
-            
-            boolean movedDownward = currentBottom >= oldBottomY - 2; 
-            boolean horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 25; 
-            boolean verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20;     
-            boolean verticallyAboveEnough = currentBottom < barrelBottom - 3; 
+            // Calculate position relationships between Mario and barrel
+            PositionRelationship rel = getPositionRelationship(barrel, currentBottom, oldBottomY);
             
             // Don't allow scoring when standing still on same level as barrel
-            boolean validJumpingState = (!onGround || !isOnSamePlatformAsBarrel) && hasSignificantVerticalMovement;
+            boolean validJumpingState = (!onGround || !rel.isOnSamePlatformAsBarrel) && 
+                                      rel.hasSignificantVerticalMovement;
             
             // Count barrels that are candidates for scoring (in proper range)
-            if (horizontallyAligned && verticallyAligned) {
+            if (rel.horizontallyAligned && rel.verticallyAligned) {
                 barrelsInRange++;
 
-                boolean almostScored = horizontallyAligned && 
-                               (wasAbove || verticallyAboveEnough) && 
-                               movedDownward && 
+                boolean almostScored = rel.horizontallyAligned && 
+                               (rel.wasAbove || rel.verticallyAboveEnough) && 
+                               rel.movedDownward && 
                                validJumpingState && 
                                !nearRecentLadder && 
                                barrel.canBeScoredAgain();
@@ -403,9 +361,10 @@ public class Mario extends GameObject {
                 }
             }
             
-            if ((wasAbove || verticallyAboveEnough) && 
-                movedDownward && 
-                horizontallyAligned && 
+            // Determine if this jump should score points
+            if ((rel.wasAbove || rel.verticallyAboveEnough) && 
+                rel.movedDownward && 
+                rel.horizontallyAligned && 
                 validJumpingState && 
                 barrel.canBeScoredAgain() && 
                 !nearRecentLadder &&
@@ -414,11 +373,96 @@ public class Mario extends GameObject {
                 jumpedBarrels++;
                 barrel.markScored();
                 jumpedThisJump.add(barrel);
-
                 break;
             }
         }
-    }   
+    }
+    
+    /**
+     * Checks if jump scoring should be skipped based on various conditions
+     */
+    private boolean shouldSkipJumpScoring() {
+        if (climbingCooldownFrames > 0) return true;
+        if (isClimbing) return true;
+        if (Math.abs(velocityY) < 0.1 && onGround) return true;
+        
+        boolean nearAnyLadder = isNearAnyLadder();
+        if (nearAnyLadder && !jumpedRecently && Math.abs(velocityY) < 0.1) return true;
+        
+        boolean validJumpState = jumpedRecently || velocityY > 0;
+        if (!validJumpState && !onGround) return true;
+        
+        return false;
+    }
+    
+    /**
+     * Returns barrels sorted by proximity to Mario
+     */
+    private List<Barrel> getSortedBarrelsByProximity(List<Barrel> barrels) {
+        List<Barrel> sortedBarrels = new ArrayList<>(barrels);
+        sortedBarrels.sort((b1, b2) -> {
+            double d1 = Math.abs(position.x - b1.getX());
+            double d2 = Math.abs(position.x - b2.getX());
+            return Double.compare(d1, d2);
+        });
+        return sortedBarrels;
+    }
+    
+    /**
+     * Checks if a barrel is on the same vertical layer as Mario
+     */
+    private boolean isOnSameVerticalLayer(Barrel barrel) {
+        double marioCenterY = position.y;
+        double barrelCenterY = barrel.getY();
+        return Math.abs(marioCenterY - barrelCenterY) <= 70;
+    }
+    
+    /**
+     * Checks if a barrel is near a ladder that was recently used
+     */
+    private boolean isBarrelNearRecentLadder(Barrel barrel) {
+        if (lastUsedLadder != null) {
+            double ladderX = lastUsedLadder.getX();
+            double barrelX = barrel.getX();
+            double horizontalDistance = Math.abs(ladderX - barrelX);
+            
+            return horizontalDistance < LADDER_SCORING_EXCLUSION_ZONE;
+        }
+        return false;
+    }
+    
+    /**
+     * Class to store position relationships between Mario and a barrel
+     */
+    private class PositionRelationship {
+        boolean isOnSamePlatformAsBarrel;
+        boolean hasSignificantVerticalMovement;
+        boolean wasAbove;
+        boolean movedDownward;
+        boolean horizontallyAligned;
+        boolean verticallyAligned;
+        boolean verticallyAboveEnough;
+    }
+    
+    /**
+     * Calculates position relationships between Mario and a barrel
+     */
+    private PositionRelationship getPositionRelationship(Barrel barrel, double currentBottom, double oldBottomY) {
+        PositionRelationship rel = new PositionRelationship();
+        
+        double barrelTop = barrel.getY() - barrel.getImage().getHeight()/2;
+        double barrelBottom = barrel.getY() + barrel.getImage().getHeight()/2;
+        
+        rel.isOnSamePlatformAsBarrel = Math.abs(currentBottom - barrelBottom) < 40;
+        rel.hasSignificantVerticalMovement = Math.abs(currentBottom - oldBottomY) >= 0.5;
+        rel.wasAbove = oldBottomY < barrelTop + 8;
+        rel.movedDownward = currentBottom >= oldBottomY - 2;
+        rel.horizontallyAligned = Math.abs(position.x - barrel.getX()) <= 25;
+        rel.verticallyAligned = Math.abs(currentBottom - barrelTop) <= 20;
+        rel.verticallyAboveEnough = currentBottom < barrelBottom - 3;
+        
+        return rel;
+    }
     
     /**
      * Handles the case where Mario falls below the screen

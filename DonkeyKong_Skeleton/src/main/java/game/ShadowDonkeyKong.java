@@ -656,6 +656,7 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Restarts the game after game over
      */
     private void restartGame() {
+        totalScore = 0; // Reset score on game over
         initializeGame();
         currentState = GameState.TITLE;
     }
