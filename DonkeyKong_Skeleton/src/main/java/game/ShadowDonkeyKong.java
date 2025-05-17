@@ -439,7 +439,21 @@ public class ShadowDonkeyKong extends AbstractGame {
                 if (banana.updateAndShouldDespawn()) {
                     bananas.remove(banana);
                 }
-            }                       
+            }
+            
+            if (!donkey.isDead()) {
+                for (Bullet b : new ArrayList<>(bullets)) {
+                    if (donkey.intersects(b, 5.0, 5.0)) {
+                        donkey.reduceHealth();
+                        bullets.remove(b);
+                        break;
+                    }
+                }
+            
+                if (donkey.isDead()) {
+                    currentState = GameState.WIN;
+                }
+            }            
         }        
 
         if (mario.intersects(donkey) && mario.hasHammer()) {
