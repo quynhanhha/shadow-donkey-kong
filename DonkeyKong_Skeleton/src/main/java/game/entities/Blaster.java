@@ -12,7 +12,9 @@ public class Blaster extends GameObject {
     public void update(Mario mario) {
         if (!collected && intersects(mario)) {
             collected = true;
-            mario.collectBlaster(5); // always gives 5 bullets
+            
+            // Add 5 bullets to Mario's count (this will accumulate if Mario already has a blaster)
+            mario.collectBlaster(5);
         }
     }
 

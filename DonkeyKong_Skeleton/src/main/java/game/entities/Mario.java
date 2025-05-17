@@ -69,6 +69,9 @@ public class Mario extends GameObject {
     private Ladder lastUsedLadder = null;
     private static final double LADDER_SCORING_EXCLUSION_ZONE = 20.0; 
 
+    private int finalScore = 0;
+    private int totalScore = 0;
+
     /**
      * Creates a new Mario instance at the specified position
      */
@@ -94,12 +97,20 @@ public class Mario extends GameObject {
      */
     public void collectHammer() {
         hasHammer = true;
+        hasBlaster = false; // hammer overrides blaster
+        bulletCount = 0;
     }
 
     public void collectBlaster(int bullets) {
-        hasBlaster = true;
-        bulletCount += bullets;
-        hasHammer = false; // blaster overrides hammer
+        // If already has a blaster, just add bullets
+        if (hasBlaster) {
+            bulletCount += bullets;
+        } else {
+            // First time collecting a blaster
+            hasBlaster = true;
+            bulletCount = bullets;
+            hasHammer = false; // blaster overrides hammer
+        }
     }
     
     public boolean hasBlaster() {
@@ -492,10 +503,10 @@ public class Mario extends GameObject {
 
     /**
      * Calculates and returns the final score
-     * 100 points per destroyed barrel, 30 points per jumped barrel
+     * 100 points per destroyed barrel, 30 points per jumped barrel, plus additional points
      */
     public int getFinalScore() {
-        return destroyedBarrels * 100 + jumpedBarrels * 30;
+        return destroyedBarrels * 100 + jumpedBarrels * 30 + finalScore;
     }
 
     /**
@@ -712,6 +723,14 @@ public class Mario extends GameObject {
 
     public int getBulletCount() {
         return bulletCount;
+    }
+    
+    public void addToScore(int additional) {
+        finalScore += additional;
+    }    
+
+    public void setScore(int newScore) {
+        this.finalScore = newScore;
     }    
 
     /**

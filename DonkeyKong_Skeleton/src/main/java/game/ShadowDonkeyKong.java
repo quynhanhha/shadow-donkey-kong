@@ -53,6 +53,7 @@ public class ShadowDonkeyKong extends AbstractGame {
     private int maxFrames;
     private int currentFrame = 0;
     private int currentLevel = 1;
+    private int totalScore = 0;
 
     // Game entities
     private Mario mario;
@@ -108,6 +109,7 @@ public class ShadowDonkeyKong extends AbstractGame {
             Double.parseDouble(marioCoords[1]),
             platforms
         );
+        mario.addToScore(totalScore);
         
         String[] donkeyCoords = Config.getApp("donkey.level" + currentLevel).split(",");
         donkey = new DonkeyKong(
@@ -311,9 +313,8 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
 
-        int timeLeft = (maxFrames - currentFrame) / SECONDS_PER_MINUTE;
-        int timeBonus = timeLeft * 3;
-        int finalScore = mario.getFinalScore() + timeBonus;
+        // On death, final score is always 0
+        int finalScore = 0;
 
         drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore), 
                 Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
@@ -339,10 +340,23 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore),
                 Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
-        drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
-    
-        if (input.wasPressed(Keys.SPACE)) {
-            restartGame();
+        
+        // For Level 1, automatically start Level 2
+        if (currentLevel == 1) {
+            totalScore = mario.getFinalScore();
+            currentLevel = 2;
+            initializeGame();
+            currentState = GameState.PLAYING;
+        } else {
+            // For Level 2, show prompt and wait for SPACE key
+            drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
+            
+            if (input.wasPressed(Keys.SPACE)) {
+                totalScore = mario.getFinalScore();
+                currentLevel = 1;
+                initializeGame();
+                currentState = GameState.TITLE;
+            }
         }
     }    
     
@@ -394,9 +408,16 @@ public class ShadowDonkeyKong extends AbstractGame {
             for (NormalMonkey m : normalMonkeys) {
                 m.update();
             
-                // Kill Mario on contact
+                // Handle collision with Mario
                 if (!m.isDestroyed() && m.intersectsMario(mario)) {
-                    currentState = GameState.GAME_OVER;
+                    if (mario.hasHammer()) {
+                        // Destroy monkey with hammer
+                        m.destroy();
+                        mario.addToScore(100);
+                    } else {
+                        // Kill Mario if not holding hammer
+                        currentState = GameState.GAME_OVER;
+                    }
                 }
             
                 // Bullet hit check
@@ -404,6 +425,7 @@ public class ShadowDonkeyKong extends AbstractGame {
                     if (!m.isDestroyed() && m.intersects(b, 5.0, 5.0)) {
                         m.destroy();
                         bullets.remove(b);
+                        mario.addToScore(100);
                         break;
                     }
                 }
@@ -419,7 +441,14 @@ public class ShadowDonkeyKong extends AbstractGame {
             
                 // Mario collision
                 if (!monkey.isDestroyed() && monkey.intersectsMario(mario)) {
-                    currentState = GameState.GAME_OVER;
+                    if (mario.hasHammer()) {
+                        // Destroy monkey with hammer
+                        monkey.destroy();
+                        mario.addToScore(100);
+                    } else {
+                        // Kill Mario if not holding hammer
+                        currentState = GameState.GAME_OVER;
+                    }
                 }
             
                 // Bullet collision
@@ -427,13 +456,16 @@ public class ShadowDonkeyKong extends AbstractGame {
                     if (!monkey.isDestroyed() && monkey.intersects(b, 5.0, 5.0)) {
                         monkey.destroy();
                         bullets.remove(b);
+                        mario.addToScore(100);
                         break;
                     }
                 }
             }
             for (Banana banana : new ArrayList<>(bananas)) {
                 if (banana.intersects(mario, 5.0, 5.0)) {
-                    currentState = GameState.GAME_OVER;
+                    if (!mario.hasHammer()) {
+                        currentState = GameState.GAME_OVER;
+                    }
                 }
             
                 if (banana.updateAndShouldDespawn()) {
@@ -526,15 +558,17 @@ public class ShadowDonkeyKong extends AbstractGame {
         font.drawString(String.format(TIME_LEFT_FORMAT, timeLeft), x, y + SCORE_DISPLAY_OFFSET_Y);
 
         if (currentLevel == 2) {
-            font.drawString("Bullet " + mario.getBulletCount(), 750, 80); 
-
+            // Get coordinates for the Donkey health display
             String[] coords = Config.getApp("gamePlay.donkeyhealth.coords").split(",");
             int healthX = Integer.parseInt(coords[0].trim());
             int healthY = Integer.parseInt(coords[1].trim());
+            
+            // Display Donkey health
             font.drawString("Donkey Health " + donkey.getHealth(), healthX, healthY);
             
+            // Display bullet count 30 pixels below health
+            font.drawString("Bullet " + mario.getBulletCount(), healthX, healthY + 30);
         } 
-        
     }    
     
     /**
