@@ -241,22 +241,17 @@ public class Mario extends GameObject {
     }    
 
     /**
-     * Updates Mario's sprite based on direction and hammer state
+     * Updates Mario's sprite based on direction and power-up state
      */
     private void updateSprite() {
-        if (hasHammer) {
-            image = facingRight ? HAMMER_RIGHT : HAMMER_LEFT;
-        } else {
-            image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
-        }
-
+        // Determine sprite based on power-ups, with blaster taking priority over hammer
         if (hasBlaster && bulletCount > 0) {
             image = facingRight ? BLASTER_RIGHT : BLASTER_LEFT;
         } else if (hasHammer) {
             image = facingRight ? HAMMER_RIGHT : HAMMER_LEFT;
         } else {
             image = facingRight ? SPRITE_RIGHT : SPRITE_LEFT;
-        }        
+        }
     }
 
     /**

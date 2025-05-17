@@ -68,8 +68,6 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<IntelligentMonkey> intelligentMonkeys = new ArrayList<>();
     private final List<Banana> bananas = new ArrayList<>();
 
-
-
     /**
      * Initializes the game with the provided properties
      */
@@ -89,12 +87,14 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Initializes or resets all game entities to their starting state
      */
     private void initializeGame() {
+        // Load basic entities for all levels
         loadPlatforms();
         loadLadders();
         connectLadders();
         loadBarrels();
         loadHammer();
 
+        // Load level 2 specific entities
         if (currentLevel == 2) {
             bullets.clear();
             bananas.clear();
@@ -103,6 +103,19 @@ public class ShadowDonkeyKong extends AbstractGame {
             loadIntelligentMonkeys();
         }        
         
+        // Load player and enemy
+        initializePlayer();
+        initializeDonkey();
+
+        // Reset game timer
+        this.maxFrames = Config.getAppInt("gamePlay.maxFrames"); 
+        this.currentFrame = 0;
+    }
+    
+    /**
+     * Initialize player character
+     */
+    private void initializePlayer() {
         String[] marioCoords = Config.getApp("mario.level" + currentLevel).split(",");
         mario = new Mario(
             Double.parseDouble(marioCoords[0]),
@@ -110,18 +123,34 @@ public class ShadowDonkeyKong extends AbstractGame {
             platforms
         );
         mario.addToScore(totalScore);
-        
+    }
+    
+    /**
+     * Initialize Donkey Kong
+     */
+    private void initializeDonkey() {
         String[] donkeyCoords = Config.getApp("donkey.level" + currentLevel).split(",");
         donkey = new DonkeyKong(
             Double.parseDouble(donkeyCoords[0]),
             Double.parseDouble(donkeyCoords[1])
         );
         donkey.snapToPlatform(platforms);
-
-        this.maxFrames = Config.getAppInt("gamePlay.maxFrames"); 
-        this.currentFrame = 0;
     }
-
+    
+    /**
+     * Helper method to parse coordinates from a string in the format "x,y"
+     * 
+     * @param coordString The string containing coordinates
+     * @return Array of doubles [x, y]
+     */
+    private double[] parseCoordinates(String coordString) {
+        String[] parts = coordString.split(",");
+        return new double[] {
+            Double.parseDouble(parts[0].trim()),
+            Double.parseDouble(parts[1].trim())
+        };
+    }
+    
     /**
      * Loads platforms from configuration
      */
@@ -135,11 +164,8 @@ public class ShadowDonkeyKong extends AbstractGame {
         }
 
         for (String pair : raw.split(";")) {
-            String[] coords = pair.trim().split(",");
-            platforms.add(new Platform(
-                Double.parseDouble(coords[0]),
-                Double.parseDouble(coords[1])
-            ));
+            double[] coords = parseCoordinates(pair);
+            platforms.add(new Platform(coords[0], coords[1]));
         }
     }
 
@@ -151,11 +177,9 @@ public class ShadowDonkeyKong extends AbstractGame {
         int barrelCount = Config.getAppInt("barrel.level" + currentLevel + ".count");
         
         for (int i = 1; i <= barrelCount; i++) {
-            String[] coords = Config.getApp("barrel.level" + currentLevel + "." + i).split(",");
-            barrels.add(new Barrel(
-                Double.parseDouble(coords[0]),
-                Double.parseDouble(coords[1])
-            ));
+            String coordString = Config.getApp("barrel.level" + currentLevel + "." + i);
+            double[] coords = parseCoordinates(coordString);
+            barrels.add(new Barrel(coords[0], coords[1]));
         }
     }
     
@@ -163,21 +187,43 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Loads the hammer from configuration
      */
     private void loadHammer() {
-        String[] coords = Config.getApp("hammer.level" + currentLevel + ".1").split(",");
-        hammer = new Hammer(
-            Double.parseDouble(coords[0]),
-            Double.parseDouble(coords[1])
-        );
+        String coordString = Config.getApp("hammer.level" + currentLevel + ".1");
+        double[] coords = parseCoordinates(coordString);
+        hammer = new Hammer(coords[0], coords[1]);
     }  
 
     private void loadBlasters() {
         blasters.clear();
         int count = Config.getAppInt("blaster.level" + currentLevel + ".count");
         for (int i = 1; i <= count; i++) {
-            String[] coords = Config.getApp("blaster.level" + currentLevel + "." + i).split(",");
-            blasters.add(new Blaster(Double.parseDouble(coords[0]), Double.parseDouble(coords[1])));
+            String coordString = Config.getApp("blaster.level" + currentLevel + "." + i);
+            double[] coords = parseCoordinates(coordString);
+            blasters.add(new Blaster(coords[0], coords[1]));
         }
     }   
+    
+    /**
+     * Helper method to parse monkey data from a configuration string
+     * 
+     * @param value The config value in format "x,y;direction;route"
+     * @return Array containing [x, y, direction, route]
+     */
+    private Object[] parseMonkeyData(String value) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        
+        String[] parts = value.split(";");
+        if (parts.length != 3) {
+            return null;
+        }
+        
+        double[] coords = parseCoordinates(parts[0]);
+        String direction = parts[1].trim();
+        String route = parts[2].trim();
+        
+        return new Object[] { coords[0], coords[1], direction, route };
+    }
     
     private void loadNormalMonkeys() {
         normalMonkeys.clear();
@@ -191,18 +237,14 @@ public class ShadowDonkeyKong extends AbstractGame {
         for (int i = 1; i <= count; i++) {
             String key = "normalMonkey.level" + currentLevel + "." + i;
             String value = Config.getApp(key);
-            if (value == null || value.isEmpty()) continue;
-     
-            String[] parts = value.split(";");
-            if (parts.length != 3) continue;
-    
-            String[] pos = parts[0].split(",");
-            if (pos.length != 2) continue;
-    
-            double x = Double.parseDouble(pos[0].trim());
-            double y = Double.parseDouble(pos[1].trim());
-            String direction = parts[1].trim();
-            String route = parts[2].trim();
+            
+            Object[] monkeyData = parseMonkeyData(value);
+            if (monkeyData == null) continue;
+            
+            double x = (double) monkeyData[0];
+            double y = (double) monkeyData[1];
+            String direction = (String) monkeyData[2];
+            String route = (String) monkeyData[3];
     
             NormalMonkey monkey = new NormalMonkey(x, y, direction, route);
             monkey.setPlatforms(platforms);
@@ -217,23 +259,20 @@ public class ShadowDonkeyKong extends AbstractGame {
         int count = Config.getAppInt(keyBase + ".count");
     
         for (int i = 1; i <= count; i++) {
-            String line = Config.getApp(keyBase + "." + i);
-            if (line == null || line.isEmpty()) continue;
+            String key = keyBase + "." + i;
+            String value = Config.getApp(key);
+            
+            Object[] monkeyData = parseMonkeyData(value);
+            if (monkeyData == null) continue;
+            
+            double x = (double) monkeyData[0];
+            double y = (double) monkeyData[1];
+            String direction = (String) monkeyData[2];
+            String route = (String) monkeyData[3];
     
-            String[] parts = line.split(";");
-            if (parts.length != 3) continue;
-    
-            String[] pos = parts[0].split(",");
-            if (pos.length != 2) continue;
-    
-            double x = Double.parseDouble(pos[0].trim());
-            double y = Double.parseDouble(pos[1].trim());
-            String dir = parts[1].trim();
-            String route = parts[2].trim();
-    
-            IntelligentMonkey m = new IntelligentMonkey(x, y, dir, route);
-            m.setPlatforms(platforms);
-            intelligentMonkeys.add(m);
+            IntelligentMonkey monkey = new IntelligentMonkey(x, y, direction, route);
+            monkey.setPlatforms(platforms);
+            intelligentMonkeys.add(monkey);
         }
     }
     
@@ -245,11 +284,9 @@ public class ShadowDonkeyKong extends AbstractGame {
         int ladderCount = Config.getAppInt("ladder.level" + currentLevel + ".count");
     
         for (int i = 1; i <= ladderCount; i++) {
-            String[] coords = Config.getApp("ladder.level" + currentLevel + "." + i).split(",");
-            ladders.add(new Ladder(
-                Double.parseDouble(coords[0]),
-                Double.parseDouble(coords[1])
-            ));
+            String coordString = Config.getApp("ladder.level" + currentLevel + "." + i);
+            double[] coords = parseCoordinates(coordString);
+            ladders.add(new Ladder(coords[0], coords[1]));
         }
     }    
 
@@ -305,19 +342,37 @@ public class ShadowDonkeyKong extends AbstractGame {
     }
     
     /**
+     * Helper method to prepare game end screen (win or game over)
+     * 
+     * @param message The win/lose message to display
+     * @return The final score to display
+     */
+    private int prepareGameEndScreen(String message) {
+        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.status.fontSize"));
+        drawCenteredString(font, message, Config.getAppInt("gameEnd.status.y"));
+    
+        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
+        
+        int finalScore = 0;
+        if (currentState == GameState.WIN) {
+            int timeLeft = (maxFrames - currentFrame) / SECONDS_PER_MINUTE;
+            int timeBonus = timeLeft * 3;
+            finalScore = mario.getFinalScore() + timeBonus;
+        }
+        
+        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore),
+                Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
+        
+        return finalScore;
+    }
+    
+    /**
      * Updates and renders the game over screen
      */
     private void updateGameOverScreen(Input input) {
-        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.status.fontSize"));
-        drawCenteredString(font, GAME_OVER_MESSAGE, Config.getAppInt("gameEnd.status.y"));
-
-        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
-
-        // On death, final score is always 0
-        int finalScore = 0;
-
-        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore), 
-                Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
+        prepareGameEndScreen(GAME_OVER_MESSAGE);
+        
+        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
         drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
         
         if (input.wasPressed(Keys.SPACE)) {
@@ -329,36 +384,53 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Updates and renders the win screen
      */
     private void updateWinScreen(Input input) {
-        Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.status.fontSize"));
-        drawCenteredString(font, WIN_MESSAGE, Config.getAppInt("gameEnd.status.y"));
-    
-        font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
-    
-        int timeLeft = (maxFrames - currentFrame) / SECONDS_PER_MINUTE;
-        int timeBonus = timeLeft * 3;
-        int finalScore = mario.getFinalScore() + timeBonus;
-
-        drawCenteredString(font, String.format(FINAL_SCORE_FORMAT, finalScore),
-                Config.getAppInt("gameEnd.status.y") + GAME_OVER_SCORE_OFFSET_Y);
+        int finalScore = prepareGameEndScreen(WIN_MESSAGE);
         
         // For Level 1, automatically start Level 2
         if (currentLevel == 1) {
-            totalScore = mario.getFinalScore();
+            totalScore = finalScore;
             currentLevel = 2;
             initializeGame();
             currentState = GameState.PLAYING;
         } else {
             // For Level 2, show prompt and wait for SPACE key
+            Font font = new Font(Config.getApp("font"), Config.getAppInt("gameEnd.scores.fontSize"));
             drawCenteredString(font, CONTINUE_PROMPT, Window.getHeight() - CONTINUE_PROMPT_OFFSET_Y);
             
             if (input.wasPressed(Keys.SPACE)) {
-                totalScore = mario.getFinalScore();
+                totalScore = finalScore;
                 currentLevel = 1;
                 initializeGame();
                 currentState = GameState.TITLE;
             }
         }
     }    
+    
+    /**
+     * Helper method to check if a bullet hits a game entity and award points if needed
+     * 
+     * @param bullet The bullet to check
+     * @param entity The entity to check for collision
+     * @param tolerance The collision tolerance
+     * @return true if the bullet hit and should be removed
+     */
+    private boolean checkBulletHit(Bullet bullet, GameObject entity, double tolerance) {
+        if (entity.intersects(bullet, tolerance, tolerance)) {
+            if (entity instanceof NormalMonkey) {
+                ((NormalMonkey) entity).destroy();
+                mario.addToScore(100);
+                return true;
+            } else if (entity instanceof IntelligentMonkey) {
+                ((IntelligentMonkey) entity).destroy();
+                mario.addToScore(100);
+                return true;
+            } else if (entity instanceof DonkeyKong) {
+                ((DonkeyKong) entity).reduceHealth();
+                return true;
+            }
+        }
+        return false;
+    }
     
     /**
      * Updates and renders the main gameplay
@@ -403,8 +475,45 @@ public class ShadowDonkeyKong extends AbstractGame {
             for (Bullet b : new ArrayList<>(bullets)) {
                 if (b.updateAndShouldDespawn()) {
                     bullets.remove(b);
+                    continue;
+                }
+                
+                // Check for bullet hits on monkeys
+                boolean bulletHit = false;
+                
+                // Check normal monkeys
+                for (NormalMonkey m : normalMonkeys) {
+                    if (!m.isDestroyed() && checkBulletHit(b, m, 5.0)) {
+                        bullets.remove(b);
+                        bulletHit = true;
+                        break;
+                    }
+                }
+                
+                if (bulletHit) continue;
+                
+                // Check intelligent monkeys
+                for (IntelligentMonkey m : intelligentMonkeys) {
+                    if (!m.isDestroyed() && checkBulletHit(b, m, 5.0)) {
+                        bullets.remove(b);
+                        bulletHit = true;
+                        break;
+                    }
+                }
+                
+                if (bulletHit) continue;
+                
+                // Check if bullet hit Donkey Kong
+                if (!donkey.isDead() && checkBulletHit(b, donkey, 5.0)) {
+                    bullets.remove(b);
+                    
+                    if (donkey.isDead()) {
+                        currentState = GameState.WIN;
+                    }
                 }
             }
+            
+            // Update normal monkeys
             for (NormalMonkey m : normalMonkeys) {
                 m.update();
             
@@ -419,18 +528,9 @@ public class ShadowDonkeyKong extends AbstractGame {
                         currentState = GameState.GAME_OVER;
                     }
                 }
-            
-                // Bullet hit check
-                for (Bullet b : new ArrayList<>(bullets)) {
-                    if (!m.isDestroyed() && m.intersects(b, 5.0, 5.0)) {
-                        m.destroy();
-                        bullets.remove(b);
-                        mario.addToScore(100);
-                        break;
-                    }
-                }
             } 
 
+            // Update intelligent monkeys
             for (IntelligentMonkey monkey : intelligentMonkeys) {
                 monkey.update();
             
@@ -450,17 +550,9 @@ public class ShadowDonkeyKong extends AbstractGame {
                         currentState = GameState.GAME_OVER;
                     }
                 }
-            
-                // Bullet collision
-                for (Bullet b : new ArrayList<>(bullets)) {
-                    if (!monkey.isDestroyed() && monkey.intersects(b, 5.0, 5.0)) {
-                        monkey.destroy();
-                        bullets.remove(b);
-                        mario.addToScore(100);
-                        break;
-                    }
-                }
             }
+            
+            // Update bananas
             for (Banana banana : new ArrayList<>(bananas)) {
                 if (banana.intersects(mario, 5.0, 5.0)) {
                     if (!mario.hasHammer()) {
@@ -471,21 +563,7 @@ public class ShadowDonkeyKong extends AbstractGame {
                 if (banana.updateAndShouldDespawn()) {
                     bananas.remove(banana);
                 }
-            }
-            
-            if (!donkey.isDead()) {
-                for (Bullet b : new ArrayList<>(bullets)) {
-                    if (donkey.intersects(b, 5.0, 5.0)) {
-                        donkey.reduceHealth();
-                        bullets.remove(b);
-                        break;
-                    }
-                }
-            
-                if (donkey.isDead()) {
-                    currentState = GameState.WIN;
-                }
-            }            
+            }           
         }        
 
         if (mario.intersects(donkey) && mario.hasHammer()) {
@@ -524,12 +602,14 @@ public class ShadowDonkeyKong extends AbstractGame {
      * Renders all game entities
      */
     private void renderGameEntities() {
+        // Always render these entities
         platforms.forEach(Platform::render);
         ladders.forEach(Ladder::render);
         hammer.render();
         barrels.forEach(Barrel::render);
         donkey.render();
 
+        // Render level 2 specific entities
         if (currentLevel == 2) {
             blasters.forEach(Blaster::render);
             bullets.forEach(Bullet::render);
@@ -538,6 +618,7 @@ public class ShadowDonkeyKong extends AbstractGame {
             bananas.forEach(Banana::render);
         }
 
+        // Always render Mario last (so he appears on top)
         mario.render();
     }
 
