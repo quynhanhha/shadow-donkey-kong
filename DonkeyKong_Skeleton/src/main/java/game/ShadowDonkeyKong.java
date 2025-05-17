@@ -1,6 +1,7 @@
 package game;
 
 import bagel.*;
+import bagel.util.Point;
 import java.util.Properties;
 import java.util.HashSet;
 import java.util.Set;
@@ -18,6 +19,8 @@ import game.entities.Ladder;
 import game.entities.Bullet;
 import game.entities.Blaster;
 import game.entities.NormalMonkey;
+import game.entities.IntelligentMonkey;
+import game.entities.Banana;
 
 /**
  * The main class for the Shadow Donkey Kong game.
@@ -61,6 +64,9 @@ public class ShadowDonkeyKong extends AbstractGame {
     private final List<Bullet> bullets = new ArrayList<>();
     private final List<Blaster> blasters = new ArrayList<>();
     private final List<NormalMonkey> normalMonkeys = new ArrayList<>();
+    private final List<IntelligentMonkey> intelligentMonkeys = new ArrayList<>();
+    private final List<Banana> bananas = new ArrayList<>();
+
 
 
     /**
@@ -90,8 +96,10 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         if (currentLevel == 2) {
             bullets.clear();
+            bananas.clear();
             loadBlasters();
             loadNormalMonkeys();
+            loadIntelligentMonkeys();
         }        
         
         String[] marioCoords = Config.getApp("mario.level" + currentLevel).split(",");
@@ -198,7 +206,34 @@ public class ShadowDonkeyKong extends AbstractGame {
             monkey.setPlatforms(platforms);
             normalMonkeys.add(monkey);
         }
-    }       
+    } 
+    
+    private void loadIntelligentMonkeys() {
+        intelligentMonkeys.clear();
+    
+        String keyBase = "intelligentMonkey.level" + currentLevel;
+        int count = Config.getAppInt(keyBase + ".count");
+    
+        for (int i = 1; i <= count; i++) {
+            String line = Config.getApp(keyBase + "." + i);
+            if (line == null || line.isEmpty()) continue;
+    
+            String[] parts = line.split(";");
+            if (parts.length != 3) continue;
+    
+            String[] pos = parts[0].split(",");
+            if (pos.length != 2) continue;
+    
+            double x = Double.parseDouble(pos[0].trim());
+            double y = Double.parseDouble(pos[1].trim());
+            String dir = parts[1].trim();
+            String route = parts[2].trim();
+    
+            IntelligentMonkey m = new IntelligentMonkey(x, y, dir, route);
+            m.setPlatforms(platforms);
+            intelligentMonkeys.add(m);
+        }
+    }
     
     /**
      * Loads ladders from configuration
@@ -372,6 +407,38 @@ public class ShadowDonkeyKong extends AbstractGame {
                         break;
                     }
                 }
+            } 
+
+            for (IntelligentMonkey monkey : intelligentMonkeys) {
+                monkey.update();
+            
+                if (!monkey.isDestroyed() && monkey.shouldFireBanana()) {
+                    Point spawn = monkey.getBananaSpawnPoint();
+                    bananas.add(new Banana(spawn.x, spawn.y, monkey.isFacingRight()));
+                }
+            
+                // Mario collision
+                if (!monkey.isDestroyed() && monkey.intersectsMario(mario)) {
+                    currentState = GameState.GAME_OVER;
+                }
+            
+                // Bullet collision
+                for (Bullet b : new ArrayList<>(bullets)) {
+                    if (!monkey.isDestroyed() && monkey.intersects(b, 5.0, 5.0)) {
+                        monkey.destroy();
+                        bullets.remove(b);
+                        break;
+                    }
+                }
+            }
+            for (Banana banana : new ArrayList<>(bananas)) {
+                if (banana.intersects(mario, 5.0, 5.0)) {
+                    currentState = GameState.GAME_OVER;
+                }
+            
+                if (banana.updateAndShouldDespawn()) {
+                    bananas.remove(banana);
+                }
             }                       
         }        
 
@@ -421,6 +488,8 @@ public class ShadowDonkeyKong extends AbstractGame {
             blasters.forEach(Blaster::render);
             bullets.forEach(Bullet::render);
             normalMonkeys.forEach(NormalMonkey::render);
+            intelligentMonkeys.forEach(IntelligentMonkey::render);
+            bananas.forEach(Banana::render);
         }
 
         mario.render();

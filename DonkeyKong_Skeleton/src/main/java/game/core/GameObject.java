@@ -89,7 +89,24 @@ public abstract class GameObject {
         if (candidate != null) {
             double top = candidate.getY() - candidate.getImage().getHeight() / 2.0;
             position = new Point(position.x, top - image.getHeight() / 2.0);
+        } else {
+            // No platform found below, check if standing on any platform
+            boolean standing = platforms.stream().anyMatch(p -> 
+                isHorizontallyOverlapping(p) && isCloseToTopOf(p, 5.0));
+                
+            if (!standing) {
+                // Hook method for subclasses to handle no platform situation
+                handleNoPlatformBelow(platforms);
+            }
         }
+    }
+    
+    /**
+     * Hook method that subclasses can override to handle the case when
+     * no platform is found below this object. Default implementation does nothing.
+     */
+    protected void handleNoPlatformBelow(List<Platform> platforms) {
+        // Default implementation does nothing
     }
     
     /**

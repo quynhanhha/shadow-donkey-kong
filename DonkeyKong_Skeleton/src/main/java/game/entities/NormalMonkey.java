@@ -13,15 +13,15 @@ public class NormalMonkey extends GameObject {
     private static final Image MONKEY_LEFT = new Image("res/normal_monkey_left.png");
     private static final Image MONKEY_RIGHT = new Image("res/normal_monkey_right.png");    
 
-    private final List<Integer> route;
-    private int routeIndex = 0;
-    private double walked = 0;
+    protected final List<Integer> route;
+    protected int routeIndex = 0;
+    protected double walked = 0;
 
-    private boolean facingRight;
-    private boolean destroyed = false;
-    private List<Platform> platforms;
+    protected boolean facingRight;
+    protected boolean destroyed = false;
+    protected List<Platform> platforms;
 
-    private static final double SPEED = 0.5;
+    protected static final double SPEED = 0.5;
 
     public NormalMonkey(double x, double y, String direction, String routeStr) {
         super(direction.equals("right") ? "res/normal_monkey_right.png" : "res/normal_monkey_left.png", x, y);
@@ -30,6 +30,7 @@ public class NormalMonkey extends GameObject {
                            .map(String::trim)
                            .map(Integer::parseInt)
                            .collect(Collectors.toList());
+        updateImage();
     }
 
     public void setPlatforms(List<Platform> platforms) {
@@ -38,7 +39,7 @@ public class NormalMonkey extends GameObject {
 
     public void update() {
         if (destroyed) return;
-
+        
         // Move
         double dx = facingRight ? SPEED : -SPEED;
         position = new Point(position.x + dx, position.y);
@@ -48,7 +49,7 @@ public class NormalMonkey extends GameObject {
         if (walked >= route.get(routeIndex)) {
             walked = 0;
             facingRight = !facingRight;
-            image = facingRight ? MONKEY_RIGHT : MONKEY_LEFT;
+            updateImage();
             routeIndex = (routeIndex + 1) % route.size();
         }
 
@@ -60,8 +61,16 @@ public class NormalMonkey extends GameObject {
             // Reverse immediately
             walked = 0;
             facingRight = !facingRight;
-            image = facingRight ? MONKEY_RIGHT : MONKEY_LEFT;
+            updateImage();
             // Don't advance routeIndex; treat as bounce
+        }
+
+        //snapToPlatform(platforms);
+
+        boolean standing = platforms.stream().anyMatch(p -> isHorizontallyOverlapping(p) && isCloseToTopOf(p, 5.0));
+
+        if (!standing) {
+            handleNoPlatformBelow(platforms);
         }
 
         snapToPlatform(platforms);
@@ -84,5 +93,22 @@ public class NormalMonkey extends GameObject {
 
     public boolean intersectsMario(Mario mario) {
         return intersects(mario, 5.0, 5.0);
+    }
+
+    public void flipDirection() {
+        walked = 0;
+        routeIndex = (routeIndex + 1) % route.size();
+        facingRight = !facingRight;
+        updateImage();
+    }
+    
+    protected void updateImage() {
+        image = facingRight ? MONKEY_RIGHT : MONKEY_LEFT;
+    }    
+    
+    @Override
+    protected void handleNoPlatformBelow(List<Platform> platforms) {
+        // When no platform is found below, flip direction
+        flipDirection();
     }
 }
