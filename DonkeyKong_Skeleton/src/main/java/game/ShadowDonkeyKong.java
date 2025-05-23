@@ -555,9 +555,7 @@ public class ShadowDonkeyKong extends AbstractGame {
             // Update bananas
             for (Banana banana : new ArrayList<>(bananas)) {
                 if (banana.intersects(mario, 5.0, 5.0)) {
-                    if (!mario.hasHammer()) {
-                        currentState = GameState.GAME_OVER;
-                    }
+                    currentState = GameState.GAME_OVER;
                 }
             
                 if (banana.updateAndShouldDespawn()) {
