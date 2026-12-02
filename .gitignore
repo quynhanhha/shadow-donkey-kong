@@ -1,0 +1,6 @@
+.DS_Store
+target/
+.idea/
+.vscode/
+1385189.txt
+generate_git_log.sh
