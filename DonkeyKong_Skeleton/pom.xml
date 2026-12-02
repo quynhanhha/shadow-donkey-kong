@@ -36,7 +36,16 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.1.0</version>
                 <configuration>
+                    <!-- exec:java (in-process) -->
                     <mainClass>game.ShadowDonkeyKong</mainClass>
+                    <!-- exec:exec (separate JVM, required on macOS) -->
+                    <executable>java</executable>
+                    <arguments>
+                        <argument>${game.jvmArg}</argument>
+                        <argument>-cp</argument>
+                        <classpath/>
+                        <argument>game.ShadowDonkeyKong</argument>
+                    </arguments>
                 </configuration>
             </plugin>
         </plugins>
@@ -47,13 +56,15 @@
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lwjgl.version>3.3.1</lwjgl.version>
+        <!-- Extra JVM flag for `mvn exec:exec`; macOS profiles override it (GLFW needs the main thread) -->
+        <game.jvmArg>-Dfile.encoding=UTF-8</game.jvmArg>
     </properties>
 
     <profiles>
         <profile><id>lwjgl-natives-linux-amd64</id><activation><os><family>unix</family><arch>amd64</arch></os></activation><properties><lwjgl.natives>natives-linux</lwjgl.natives></properties></profile>
         <profile><id>lwjgl-natives-linux-aarch64</id><activation><os><family>unix</family><arch>aarch64</arch></os></activation><properties><lwjgl.natives>natives-linux-arm64</lwjgl.natives></properties></profile>
-        <profile><id>lwjgl-natives-macos-x86_64</id><activation><os><family>mac</family><arch>x86_64</arch></os></activation><properties><lwjgl.natives>natives-macos</lwjgl.natives></properties></profile>
-        <profile><id>lwjgl-natives-macos-aarch64</id><activation><os><family>mac</family><arch>aarch64</arch></os></activation><properties><lwjgl.natives>natives-macos-arm64</lwjgl.natives></properties></profile>
+        <profile><id>lwjgl-natives-macos-x86_64</id><activation><os><family>mac</family><arch>x86_64</arch></os></activation><properties><game.jvmArg>-XstartOnFirstThread</game.jvmArg><lwjgl.natives>natives-macos</lwjgl.natives></properties></profile>
+        <profile><id>lwjgl-natives-macos-aarch64</id><activation><os><family>mac</family><arch>aarch64</arch></os></activation><properties><game.jvmArg>-XstartOnFirstThread</game.jvmArg><lwjgl.natives>natives-macos-arm64</lwjgl.natives></properties></profile>
         <profile><id>lwjgl-natives-windows-amd64</id><activation><os><family>windows</family><arch>amd64</arch></os></activation><properties><lwjgl.natives>natives-windows</lwjgl.natives></properties></profile>
     </profiles>
 

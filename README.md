@@ -12,7 +12,7 @@ Requires **JDK 17+** and **Maven**.
 
 ```sh
 cd DonkeyKong_Skeleton
-mvn compile exec:java   # play
+mvn compile exec:exec   # play
 mvn test                # run the unit tests
 ```
 
