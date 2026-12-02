@@ -1,0 +1,33 @@
+6b9c77c - QUYNHANHH, 62 seconds ago : final submission
+5814cd0 - QUYNHANHH, 7 minutes ago : added javadoc
+0f36f0f - QUYNHANHH, 6 days ago : reset score to 0 after game over
+b23a4dd - QUYNHANHH, 6 days ago : cleaned up main class
+0c1ce0a - QUYNHANHH, 6 days ago : mvp
+c134c32 - QUYNHANHH, 6 days ago : added shooting donkey kong logic
+7167793 - QUYNHANHH, 6 days ago : fixed intelligent monkey flipping problem
+e6c8aa5 - QUYNHANHH, 9 days ago : added monkeys
+84e4b3d - QUYNHANHH, 10 days ago : added blasters and bullets
+5cf5cc2 - QUYNHANHH, 10 days ago : baseline with project 2 res
+5ecb1f0 - QUYNHANHH, 2 weeks ago : feat: Phase 2B baseline fully compiled and running with level1 assets
+7c83ddc - QUYNHANHH, 2 weeks ago : imported baseline from project 1
+cd6bfa1 - QUYNHANHH, 4 weeks ago : final final submission
+cf01fea - QUYNHANHH, 4 weeks ago : final submission
+63fa7ee - QUYNHANHH, 4 weeks ago : all completed
+42f2a2d - QUYNHANHH, 4 weeks ago : fixed the gaining points by climbing up, gaining too many points for jumping over the top barrel
+4dfcb28 - QUYNHANHH, 4 weeks ago : fixed gaining indefinite points near that one barrel, still gaining points of 1 jump by standing there
+db9a3f1 - QUYNHANHH, 4 weeks ago : one tricky barrel left that gives infitenite points
+228e84c - QUYNHANHH, 4 weeks ago : all climbing mechanisms in place
+b0c275b - QUYNHANHH, 4 weeks ago : fixed moving up-down ladder mechanism
+abb22b9 - QUYNHANHH, 4 weeks ago : added climbing up, fixing climbing down
+7b4d85d - QUYNHANHH, 4 weeks ago : added well-aligned ladders
+bb4ca0a - QUYNHANHH, 4 weeks ago : added game over screen and restart game when hit barrel
+f7738c9 - QUYNHANHH, 4 weeks ago : added background and starting screen
+54a5644 - QUYNHANHH, 4 weeks ago : added barrels and hammer, donkey kong's on the ground
+71af66b - QUYNHANHH, 4 weeks ago : fixed gravity and platform detection logic
+7d98692 - QUYNHANHH, 4 weeks ago : added gravity and platform collision logic
+f3178eb - QUYNHANHH, 4 weeks ago : Restore stable game state with DonkeyKong and working classpath
+fd90045 - QUYNHANHH, 4 weeks ago : feat: add Platform class and collision scaffold
+df0ba2d - QUYNHANHH, 5 weeks ago : add Donkey Kong entity and render at top of screen using config-defined position
+e913c8a - QUYNHANHH, 5 weeks ago : render Mario using GameObject and config-loaded position
+2db5d95 - QUYNHANHH, 7 weeks ago : Initial Commit
+fc77c19 - QUYNHANHH, 7 weeks ago : add README

@@ -122,6 +122,8 @@ public class ShadowDonkeyKong extends AbstractGame {
             Double.parseDouble(marioCoords[1]),
             platforms
         );
+        mario.setLadders(ladders);
+        mario.setBarrels(barrels);
         mario.addToScore(totalScore);
     }
     
@@ -445,30 +447,17 @@ public class ShadowDonkeyKong extends AbstractGame {
 
         barrels.forEach(Barrel::resetFrameFlags);
 
-        mario.checkLadderCollisions(ladders, input);
-
-        double oldBottomY = mario.getBottomY();
-
+        // Single per-frame update: input, ladders, physics, jump scoring, hammer vs barrels
         mario.update(input);
 
-        mario.awardJumpPoints(barrels, oldBottomY);
-
-        mario.checkBarrelCollisions(barrels);
-
-        if (!mario.isClimbing()) {
-            mario.checkPlatformCollision(platforms);
-        }
-        
         if (currentLevel == 2) {
             for (Blaster blaster : blasters) {
                 blaster.update(mario);
             }
-        
-            if (input.wasPressed(Keys.S)) {
-                Bullet bullet = mario.tryShoot();
-                if (bullet != null) {
-                    bullets.add(bullet);
-                }
+
+            Bullet fired = mario.pollFiredBullet();
+            if (fired != null) {
+                bullets.add(fired);
             }
             
             // Update bullet positions and remove bullets that should despawn

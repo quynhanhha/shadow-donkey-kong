@@ -43,6 +43,20 @@ public abstract class GameObject {
     }
     
     /**
+     * Sets the position of this game object
+     */
+    public void setPosition(Point newPosition) {
+        this.position = newPosition;
+    }
+    
+    /**
+     * Sets the image for this game object
+     */
+    public void setImage(Image newImage) {
+        this.image = newImage;
+    }
+    
+    /**
      * Check if this object overlaps with another object horizontally
      */
     protected boolean isHorizontallyOverlapping(GameObject other) {
